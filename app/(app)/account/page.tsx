@@ -29,6 +29,10 @@ export default async function AccountPage({
               autoFocus={resetting} />
             <small className="muted">At least 8 characters. Magic links keep working too.</small>
           </label>
+          <label>
+            Confirm new password
+            <input type="password" name="confirm" autoComplete="new-password" required />
+          </label>
         </ActionForm>
       </section>
       <section className="card">
