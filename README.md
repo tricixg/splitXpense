@@ -64,7 +64,8 @@ When updating, run new migrations before deploying the code that uses them.
   balances and payments work the same. Claims are kept apart from the balances until someone finishes
   the receipt, which saves an ordinary expense. Reopening it removes that expense (`lib/receipt.ts`).
 - Receipt photos are made smaller in the browser, sent to Claude to be read and not stored. Each
-  person can have 20 read a day (`lib/scan.ts`).
+  person can have 20 read a day, and everyone together 500 (`start_receipt_scan` in the newest
+  migration that defines it). Files that aren't JPEG, PNG or WebP inside are refused (`lib/photo-type.ts`).
 - Any member can add, edit or delete expenses and payments. Owners can also rename the group, replace
   the invite code, remove people and delete the group.
 - People can only leave, or be removed, with a zero balance. Their name stays on old expenses.

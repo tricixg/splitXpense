@@ -426,6 +426,17 @@ describe("receipts", () => {
     await expect(as(CAT, "select start_receipt_scan()")).rejects.toThrow(/20 receipts/);
     await as(BEN, "select start_receipt_scan()");
   });
+
+  it("limits how many photos are read a day by everyone together", async () => {
+    const fill = (age: string) => db.query(
+      `insert into receipt_scans select $1, now() - $2::interval from generate_series(1, 500)`, [CAT, age]);
+    await db.query("delete from receipt_scans");
+    await fill("2 days"); // too old to count
+    await as(BEN, "select start_receipt_scan()");
+    await fill("1 hour");
+    await expect(as(BEN, "select start_receipt_scan()")).rejects.toThrow(/Too many receipts/);
+    await db.query("delete from receipt_scans");
+  });
 });
 
 describe("stays", () => {
