@@ -15,15 +15,25 @@ export default async function HomePage() {
       <>
         <RefreshOnFocus />
         <h1>Hi, {displayName}</h1>
-        <div className="card empty">
-          <p className="huge" aria-hidden>🧾</p>
-          <h2>Nothing to split yet</h2>
-          <p className="muted">Start a group for a trip, your flat or dinner, or split a single receipt.</p>
-          <div className="actions">
-            <Link href="/groups/new" className="btn">Add group</Link>
-            <Link href="/receipts/new" className="btn ghost">Split receipt</Link>
+        <div className="row2">
+          <Total label="You are owed" amounts={{}} base="SGD" tone="pos" />
+          <Total label="You owe" amounts={{}} base="SGD" tone="neg" />
+        </div>
+        <div className="dash">
+          <div className="card empty">
+            <p className="huge" aria-hidden>🧾</p>
+            <h2>Nothing to split yet</h2>
+            <p className="muted">Start a group for a trip, your flat or dinner, or split a single receipt.</p>
+            <div className="actions">
+              <Link href="/groups/new" className="btn">Add group</Link>
+              <Link href="/receipts/new" className="btn ghost">Split receipt</Link>
+            </div>
+            <Link href="/groups">I have an invite code</Link>
           </div>
-          <Link href="/groups">I have an invite code</Link>
+          <section className="card">
+            <h2>Recent activity</h2>
+            <p className="muted">Nothing yet. Expenses and payments will show up here.</p>
+          </section>
         </div>
       </>
     );
