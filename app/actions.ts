@@ -133,14 +133,14 @@ export async function removeMember(form: FormData): Promise<ActionResult> {
   const user = text(form, "user");
   const result = await call("remove_member", { p_group: text(form, "group"), p_user: user });
   if (result.error) return { error: result.error };
-  if (user === session?.userId) redirect("/");
+  if (user === session?.userId) redirect("/groups");
   refresh();
 }
 
 export async function deleteGroup(form: FormData): Promise<ActionResult> {
   const result = await call("delete_group", { p_group: text(form, "group") });
   if (result.error) return { error: result.error };
-  redirect("/");
+  redirect("/groups");
 }
 
 // --- Expenses and payments ---------------------------------------------------
@@ -467,5 +467,5 @@ export async function reopenReceipt(form: FormData): Promise<ActionResult> {
 export async function deleteReceipt(form: FormData): Promise<ActionResult> {
   const result = await call("delete_receipt", { p_receipt: text(form, "receipt") });
   if (result.error) return { error: result.error };
-  redirect(form.has("group") ? `/groups/${text(form, "group")}` : "/");
+  redirect(form.has("group") ? `/groups/${text(form, "group")}` : "/groups");
 }

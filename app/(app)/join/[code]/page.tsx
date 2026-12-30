@@ -25,7 +25,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
       <div className="card empty">
         <h1>This invite doesn’t work</h1>
         <p className="muted">The code may have a typo or may have been replaced. Ask for a new link.</p>
-        <Link href="/" className="btn">Go to my groups and receipts</Link>
+        <Link href="/groups" className="btn">Go to my groups and receipts</Link>
       </div>
     );
   }
