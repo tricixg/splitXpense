@@ -79,9 +79,10 @@ h2 { font-size: 17px; }
   min-height: 44px; padding: 8px 18px; border: 0; border-radius: var(--r-sm);
   background: var(--ink); color: var(--paper);
   font: 600 15px/1.2 var(--font-sans); text-decoration: none; white-space: nowrap; cursor: pointer;
-  transition: background 0.18s;
+  transition: background 0.18s, scale 0.15s ease-out;
 }
 .btn:hover { background: var(--moss); }
+.btn:active:not(:disabled, [aria-disabled="true"]) { scale: 0.97; }
 .btn:disabled { opacity: 0.55; cursor: default; }
 form[data-ready="false"] .btn { opacity: 1; } /* page still loading: no flicker */
 .btn.ghost { background: var(--fill); color: var(--ink); }
@@ -106,6 +107,7 @@ input:not([type="radio"], [type="checkbox"]), select {
   font: 400 16px/1.3 var(--font-sans);
 }
 input[hidden] { display: none !important; }
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--rust); box-shadow: 0 0 0 1px var(--rust); }
 input::placeholder { color: #8b8471; }
 input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--moss); }
 .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -117,12 +119,15 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--moss); }
 .seg button {
   flex: 1; display: grid; place-items: center; min-height: 40px; border: 0; border-radius: 8px; background: none;
   color: var(--ink); font: 600 14px var(--font-sans); cursor: pointer;
+  transition: scale 0.15s ease-out;
 }
+.seg button:active { scale: 0.97; }
 .seg [aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(17, 32, 26, 0.18); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { position: relative; }
 .chip input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.chip span { display: grid; place-items: center; width: 44px; height: 44px; font-size: 22px; border-radius: var(--r-sm); background: var(--fill); }
+.chip span { display: grid; place-items: center; width: 44px; height: 44px; font-size: 22px; border-radius: var(--r-sm); background: var(--fill); transition: scale 0.15s ease-out; }
+.chip input:active + span { scale: 0.97; }
 .chip input:checked + span { background: var(--moss-soft); box-shadow: inset 0 0 0 2px var(--moss); }
 .chip input:focus-visible + span { outline: 2px solid var(--moss); outline-offset: 2px; }
 
@@ -178,7 +183,8 @@ details[open] summary .num::after { content: "▴"; }
 /* Accommodation */
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .stepper.field { justify-content: space-between; margin-top: 6px; min-height: 46px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; }
-.stepper.field button { width: 44px; height: 44px; border: 0; background: none; color: var(--ink); font-size: 22px; cursor: pointer; }
+.stepper.field button { width: 44px; height: 44px; border: 0; background: none; color: var(--ink); font-size: 22px; cursor: pointer; transition: scale 0.15s ease-out; }
+.stepper.field button:active:not(:disabled) { scale: 0.97; }
 .stepper.field button:disabled { opacity: 0.35; cursor: default; }
 .field-label { font-size: 14px; font-weight: 600; }
 .nights-scroll { overflow-x: auto; margin: 10px -18px 0; padding: 0 18px 4px 0; }
@@ -191,6 +197,9 @@ details[open] summary .num::after { content: "▴"; }
 .nights tbody th button { max-width: 96px; font-size: 15px; text-align: left; overflow-wrap: anywhere; }
 .nights td button { padding: 0 1px; background: var(--fill) content-box; border-radius: var(--r-sm); }
 .nights td button[aria-pressed="true"] { background: var(--moss); color: var(--card); font-weight: 600; }
+/* A colour, not a smaller size: neighbouring nights are joined into one bar. */
+.nights td button:active:not(:disabled) { background-color: var(--fill-strong); }
+.nights td button[aria-pressed="true"]:active:not(:disabled) { background-color: var(--ink); }
 .nights td button.from { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .nights td button.to { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .nights td button.from { box-shadow: inset 1px 0 rgba(255, 255, 255, 0.25); }
@@ -215,4 +224,16 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
   .summary .actions .btn { flex: 1; }
   .summary .actions .btn { padding-inline: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Motion. Only transform, scale and opacity move, so nothing around them is laid out again. */
+@keyframes enter { from { opacity: 0; scale: 0.97; } }
+.enter, .done { animation: enter 0.2s ease-out; }
+
+/* The exception is opening a breakdown. Browsers without interpolate-size open it at once. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    :root { interpolate-size: allow-keywords; }
+    details::details-content { height: 0; overflow: clip; transition: height 0.22s ease-out, content-visibility 0.22s allow-discrete; }
+    details[open]::details-content { height: auto; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

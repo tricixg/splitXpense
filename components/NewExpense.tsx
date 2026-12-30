@@ -20,7 +20,13 @@ export function NewExpense(props: {
 }) {
   const [start, setStart] = useState<{ category: string; basics: Basics }>();
   const onSwitch: SwitchCategory = (category, basics) => setStart({ category, basics });
-  return start?.category === ACCOMMODATION.id
-    ? <StayForm {...props} basics={start.basics} onSwitch={onSwitch} />
-    : <ExpenseForm {...props} basics={start?.basics} startCategory={start?.category} onSwitch={onSwitch} />;
+  const stay = start?.category === ACCOMMODATION.id;
+  return (
+    // The key replays the entrance on every switch; the first form is just there.
+    <div key={String(stay)} className={start && "enter"}>
+      {stay
+        ? <StayForm {...props} basics={start.basics} onSwitch={onSwitch} />
+        : <ExpenseForm {...props} basics={start?.basics} startCategory={start?.category} onSwitch={onSwitch} />}
+    </div>
+  );
 }
