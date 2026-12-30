@@ -19,7 +19,7 @@ export function Transfers({ groupId, transfers, viewerId, name }: {
           </span>
           <span className="num">{formatMoney(t.amount, t.currency)}</span>
           <Link className="btn ghost sm"
-            href={`/groups/${groupId}/settle?from=${t.from}&to=${t.to}&amount=${t.amount}&currency=${t.currency}`}>
+            href={`/groups/${groupId}/settle?from=${t.from}&to=${t.to}&currency=${t.currency}`}>
             Mark paid
           </Link>
         </li>

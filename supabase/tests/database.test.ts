@@ -239,6 +239,29 @@ describe("other currencies", () => {
     expect(await allNets()).toEqual({ [ANN]: { SGD: 1215 }, [BEN]: { SGD: -1215 }, [CAT]: {} });
   });
 
+  it("settles several debts at once, some paid in another currency, all or nothing", async () => {
+    await save(ANN, 900, ANN, split([BEN, 900]));
+    await save(ANN, 12000, ANN, split([BEN, 7000], [CAT, 5000]), id(), true, "JPY");
+    const record = (user: string, payments: object[]) =>
+      as(user, "select record_settlements($1,$2,'2026-12-30')", [group, JSON.stringify(payments)]);
+    const sgd = { id: id(), from: BEN, to: ANN, amount: 900, currency: "SGD" };
+    const jpy = {
+      id: id(), from: BEN, to: ANN, amount: 7000, currency: "JPY",
+      paid_amount: 6370, paid_currency: "SGD", paid_rate: "0.0091",
+    };
+    await expect(record(EVE, [sgd])).rejects.toThrow(/not a member/);
+    await expect(as(null, "select record_settlements($1,'[]','2026-12-30')", [group])).rejects.toThrow(/permission denied/);
+    await expect(record(BEN, [])).rejects.toThrow(/Tick at least one/);
+    await expect(record(BEN, [{ ...sgd, to: BEN }])).rejects.toThrow(/two different/);
+    await expect(record(BEN, [sgd, { ...jpy, paid_rate: null }])).rejects.toThrow(/settlements_paid_check/);
+    expect((await allNets())[BEN]).toEqual({ SGD: -900, JPY: -7000 });
+
+    await record(BEN, [sgd, jpy]);
+    await record(BEN, [sgd, jpy]); // a double submit is saved once
+    // Cat's debt, and what Ann is still owed for it, stay in yen.
+    expect(await allNets()).toEqual({ [ANN]: { JPY: 5000 }, [BEN]: {}, [CAT]: { JPY: -5000 } });
+  });
+
   it("needs every currency settled before leaving", async () => {
     await save(ANN, 900, ANN, split([BEN, 900]), id(), true, "USD");
     await expect(as(BEN, "select remove_member($1,$2)", [group, BEN])).rejects.toThrow(/Settle up/);

@@ -1,3 +1,5 @@
+import { rateText } from "@/lib/money";
+
 export type Transfer = { from: string; to: string; amount: number };
 
 /**
@@ -23,6 +25,24 @@ export function suggestTransfers(balances: { user_id: string; net: number }[]): 
     if (creditor.left === 0) creditors.shift();
   }
   return transfers;
+}
+
+export type Rate = { rate: string; date: string };
+export const rateKey = (from: string, to: string) => `${from}>${to}`;
+
+/**
+ * The newest rate used for each pair of currencies, to start from when paying in another one.
+ * A rate used only the other way round is turned around.
+ */
+export function lastRates(used: { from: string; to: string; rate: number; date: string }[]): Record<string, Rate> {
+  const rates: Record<string, Rate> = {};
+  const newest = [...used].sort((a, b) => b.date.localeCompare(a.date));
+  for (const { from, to, rate, date } of newest) rates[rateKey(from, to)] ??= { rate: rateText(rate), date };
+  for (const { from, to, rate, date } of newest) {
+    const inverse = rateText(Number((1 / rate).toPrecision(6)));
+    if (Number(inverse) > 0) rates[rateKey(to, from)] ??= { rate: inverse, date };
+  }
+  return rates;
 }
 
 /** Suggested payments for each currency on its own, base currency first. */

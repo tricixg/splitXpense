@@ -37,7 +37,7 @@ export default async function GroupPage({
       .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .limit(show + 1),
     supabase.from("settlements")
-      .select("id, from_user, to_user, amount, currency, paid_on, created_at")
+      .select("id, from_user, to_user, amount, currency, paid_amount, paid_currency, paid_rate, paid_on, created_at")
       .eq("group_id", id)
       .order("paid_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .limit(show + 1),
@@ -147,9 +147,8 @@ export default async function GroupPage({
           <h2>To settle up</h2>
           {hasForeign && (
             <p className="muted">
-              Some balances are in other currencies.{" "}
-              <Link href={`/groups/${id}/convert`}>Convert them to {group.currency}</Link> to settle
-              everything in one currency, or pay each currency separately.
+              Some balances are in other currencies. When you record a payment you can pay each one as
+              it is, or everything in one currency.
             </p>
           )}
           <Transfers groupId={id} transfers={transfers} viewerId={userId} name={name} />
@@ -181,7 +180,10 @@ export default async function GroupPage({
                   <span className="avatar" aria-hidden>💸</span>
                   <span className="grow">
                     {name(item.from_user)} paid {item.to_user === userId ? "you" : name(item.to_user)}
-                    <small>{formatDay(item.date)}</small>
+                    <small>
+                      {formatDay(item.date)}
+                      {item.paid_currency && ` · paid as ${formatMoney(item.paid_amount, item.paid_currency)}, 1 ${item.currency} = ${rate(item.paid_rate)} ${item.paid_currency}`}
+                    </small>
                   </span>
                   <span className="num">{formatMoney(item.amount, item.currency)}</span>
                   <ActionForm action={deletePayment} submit="Undo" busy="…" className="" buttonClass="btn ghost sm"
