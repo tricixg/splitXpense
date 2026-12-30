@@ -97,6 +97,42 @@ describe("settling up", () => {
       expect(transfers.length).toBeLessThan(nets.length);
     }
   );
+
+  it.each([
+    [[500, 400, -400, -300, -200], 3], // an exact pair, where largest-first takes 4
+    [[600, 500, -300, -300, -400, -100], 4], // two sets of three, where largest-first takes 5
+    [[0, 0, 0], 0],
+  ])("clears %j in %i payments", (nets, fewest) => {
+    const { transfers, after } = settle(nets);
+    expect(after.every((n) => n === 0)).toBe(true);
+    expect(transfers).toHaveLength(fewest);
+  });
+
+  it("matches the fewest payments found by trying every order of paying", () => {
+    const fewest = (nets: number[]): number => {
+      const [first, ...others] = nets.filter((n) => n !== 0);
+      if (first === undefined) return 0;
+      return 1 + Math.min(...others.flatMap((n, i) =>
+        n * first < 0 ? [fewest(others.with(i, n + first))] : []));
+    };
+    let seed = 1;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (let round = 0; round < 200; round++) {
+      const nets = Array.from({ length: 2 + (round % 6) }, () => Math.floor(random() * 13) - 6);
+      nets.push(-nets.reduce((a, b) => a + b, 0));
+      const { transfers, after } = settle(nets);
+      expect(after.every((n) => n === 0)).toBe(true);
+      expect(transfers, JSON.stringify(nets)).toHaveLength(fewest(nets));
+    }
+  });
+
+  it("still clears groups too big to search", () => {
+    const nets = Array.from({ length: 30 }, (_, i) => (i + 1) * 100);
+    nets.push(-nets.reduce((a, b) => a + b, 0));
+    const { transfers, after } = settle(nets);
+    expect(after.every((n) => n === 0)).toBe(true);
+    expect(transfers).toHaveLength(30);
+  });
 });
 
 describe("join codes", () => {
