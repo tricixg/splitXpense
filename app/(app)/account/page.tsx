@@ -20,6 +20,15 @@ export default async function AccountPage({
       <p className="muted">{email}</p>
       {resetting && <p className="callout">You’re signed in. Choose a new password below.</p>}
       <section className="card">
+        <h2>Your name</h2>
+        <ActionForm action={saveName} submit="Save name">
+          <label>
+            Shown to people in your groups
+            <input name="name" defaultValue={displayName} maxLength={60} autoComplete="name" required />
+          </label>
+        </ActionForm>
+      </section>
+      <section className="card">
         <h2>Password</h2>
         <ActionForm action={savePassword} submit="Save password">
           <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
@@ -32,15 +41,6 @@ export default async function AccountPage({
           <label>
             Confirm new password
             <input type="password" name="confirm" autoComplete="new-password" required />
-          </label>
-        </ActionForm>
-      </section>
-      <section className="card">
-        <h2>Your name</h2>
-        <ActionForm action={saveName} submit="Save name">
-          <label>
-            Shown to people in your groups
-            <input name="name" defaultValue={displayName} maxLength={60} autoComplete="name" required />
           </label>
         </ActionForm>
       </section>
