@@ -6,20 +6,23 @@ import { EmojiPicker } from "@/components/EmojiPicker";
 import { InviteCard } from "@/components/InviteCard";
 import { loadGroup, nameOf } from "@/lib/groups";
 
-export const metadata: Metadata = { title: "Group settings" };
+export const metadata: Metadata = { title: "Settings" };
 
 export default async function GroupSettingsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { group, members, me, userId } = await loadGroup(id, "/settings");
   const name = nameOf(members, userId);
   const isOwner = me.role === "owner";
+  // A receipt on its own takes its name from the receipt.
+  const receipt = group.kind === "receipt";
+  const noun = receipt ? "receipt" : "group";
 
   return (
     <>
       <Link href={`/groups/${id}`} className="back">← {group.name}</Link>
-      <h1>Group settings</h1>
+      <h1>{receipt ? "Receipt" : "Group"} settings</h1>
 
-      {isOwner && (
+      {isOwner && !receipt && (
         <section className="card">
           <ActionForm action={updateGroup} submit="Save" values={{ group: id }}>
             <label>Name<input name="name" defaultValue={group.name} maxLength={80} required /></label>
@@ -42,7 +45,7 @@ export default async function GroupSettingsPage({ params }: { params: Promise<{ 
               <span className="grow">{name(m.user_id)}{m.role === "owner" && <small>Owner</small>}</span>
               {isOwner && m.user_id !== userId && (
                 <ActionForm action={removeMember} submit="Remove" busy="…" className="" buttonClass="btn ghost sm"
-                  confirm={`Remove ${m.display_name} from the group?`} values={{ group: id, user: m.user_id }} />
+                  confirm={`Remove ${m.display_name} from the ${noun}?`} values={{ group: id, user: m.user_id }} />
               )}
             </li>
           ))}
@@ -50,11 +53,11 @@ export default async function GroupSettingsPage({ params }: { params: Promise<{ 
       </section>
 
       <section className="card danger">
-        <ActionForm action={removeMember} submit="Leave group" busy="Leaving…" buttonClass="btn del"
-          confirm="Leave this group?" values={{ group: id, user: userId }} />
+        <ActionForm action={removeMember} submit={`Leave ${noun}`} busy="Leaving…" buttonClass="btn del"
+          confirm={`Leave this ${noun}?`} values={{ group: id, user: userId }} />
         {isOwner && (
-          <ActionForm action={deleteGroup} submit="Delete group" busy="Deleting…" buttonClass="btn del"
-            confirm={`Delete “${group.name}” and all its expenses for everyone? This can’t be undone.`}
+          <ActionForm action={deleteGroup} submit={`Delete ${noun}`} busy="Deleting…" buttonClass="btn del"
+            confirm={`Delete “${group.name}” ${receipt ? "and its payments" : "and all its expenses"} for everyone? This can’t be undone.`}
             values={{ group: id }} />
         )}
       </section>

@@ -22,6 +22,8 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Receipt photos are made smaller in the browser first; Vercel accepts up to 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async redirects() {
     return [
       {

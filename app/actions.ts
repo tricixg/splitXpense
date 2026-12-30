@@ -7,6 +7,9 @@ import { GROUP_EMOJIS, isCategory } from "@/lib/categories";
 import { isUuid } from "@/lib/groups";
 import { parseJoinCode } from "@/lib/join-code";
 import { currencyDecimals, isCurrency, parseAmount, parseRate } from "@/lib/money";
+import { openItems, parseReceipt, splitReceipt, type ReceiptDraft } from "@/lib/receipt";
+import { fetchReceipt } from "@/lib/receipts";
+import { canScan, PHOTO_TYPES, readReceipt, type PhotoType, type Scan } from "@/lib/scan";
 import { getSession } from "@/lib/session";
 import { SPLIT_MODES, computeSplits, type SplitMode } from "@/lib/split";
 
@@ -84,7 +87,7 @@ export async function createGroup(form: FormData): Promise<ActionResult> {
 /** The "enter a code" box: goes to the same confirmation page an invite link opens. */
 export async function openInvite(form: FormData): Promise<ActionResult> {
   const code = parseJoinCode(text(form, "code"));
-  if (!code) return { error: "Group codes have 8 letters and numbers, like ABCD 2345" };
+  if (!code) return { error: "Codes have 8 letters and numbers, like ABCD 2345" };
   redirect(`/join/${code}`);
 }
 
@@ -247,4 +250,130 @@ export async function deleteConversion(form: FormData): Promise<ActionResult> {
   });
   if (result.error) return { error: result.error };
   refresh();
+}
+
+// --- Receipts ----------------------------------------------------------------
+
+/** Reads a photo of a receipt for the form. The photo is not kept. */
+export async function scanReceipt(form: FormData): Promise<{ scan: Scan } | { error: string }> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  if (!canScan()) return { error: "Reading photos isn’t set up yet. Type the items in below." };
+  const photo = form.get("photo");
+  if (!(photo instanceof File) || !PHOTO_TYPES.includes(photo.type as PhotoType) || photo.size === 0) {
+    return { error: "Choose a photo of the receipt" };
+  }
+  const currency = text(form, "currency");
+  const allowed = await call("start_receipt_scan", {});
+  if (allowed.error) return { error: allowed.error };
+  try {
+    const data = Buffer.from(await photo.arrayBuffer()).toString("base64");
+    const scan = await readReceipt(
+      { data, type: photo.type as PhotoType }, isCurrency(currency) ? currency : "SGD"
+    );
+    return scan
+      ? { scan }
+      : { error: "No receipt could be read in that photo. Try a sharper one, or type the items in." };
+  } catch (error) {
+    console.error("[actions] scanReceipt failed", error instanceof Error ? error.message : error);
+    return { error: "The photo couldn’t be read right now. Try again, or type the items in." };
+  }
+}
+
+export type ReceiptInput = ReceiptDraft & {
+  id: string;
+  isNew: boolean;
+  /** Left out for a receipt of its own. */
+  groupId?: string;
+  paidBy: string;
+};
+
+export async function saveReceipt(input: ReceiptInput): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  const strings = [input?.title, input?.date, input?.currency, input?.service, input?.tax, input?.discount, input?.rounding];
+  if (
+    !strings.every((s) => typeof s === "string") || !isUuid(input.id) || !isUuid(input.paidBy) ||
+    (input.groupId !== undefined && !isUuid(input.groupId)) || !isCategory(input.category) ||
+    !Array.isArray(input.items) || input.items.length > 200 ||
+    !input.items.every((i) =>
+      isUuid(i?.id) && [i.name, i.quantity, i.amount].every((s) => typeof s === "string"))
+  ) {
+    return { error: "Something went wrong. Please try again." };
+  }
+  const title = input.title.trim();
+  if (!title || title.length > 80) return { error: "Say where the receipt is from" };
+  if (!isCurrency(input.currency)) return { error: "Choose a currency" };
+  if (!isDate(input.date)) return { error: "Choose a date" };
+  const parsed = parseReceipt(input);
+  if (!parsed.ok) return { error: parsed.error };
+
+  const result = await call("save_receipt", {
+    p_group: input.groupId ?? null,
+    p_id: input.id,
+    p_is_new: Boolean(input.isNew),
+    p_title: title,
+    p_category: input.category,
+    p_currency: input.currency,
+    p_paid_by: input.paidBy,
+    p_spent_on: input.date,
+    p_service: parsed.charges.service,
+    p_tax: parsed.charges.tax,
+    p_discount: parsed.charges.discount,
+    p_rounding: parsed.charges.rounding,
+    p_items: parsed.items,
+  });
+  if (result.error) return { error: result.error };
+  redirect(`/receipts/${input.id}`);
+}
+
+/** Sets how many of an item these people had; 0 takes their claim away. */
+export async function claimItem(
+  receipt: string, item: string, users: string[], shares: number
+): Promise<ActionResult> {
+  if (
+    !isUuid(receipt) || !isUuid(item) || !Array.isArray(users) || users.length > 200 ||
+    !users.every(isUuid) || typeof shares !== "number" || !(shares >= 0 && shares <= 999)
+  ) {
+    return { error: "Something went wrong. Please try again." };
+  }
+  const result = await call("claim_item", {
+    p_receipt: receipt, p_item: item, p_users: users, p_shares: shares,
+  });
+  refresh();
+  if (result.error) return { error: result.error };
+}
+
+/** Saves the receipt as an expense, with shares worked out here from the saved claims. */
+export async function finishReceipt(form: FormData): Promise<ActionResult> {
+  const found = await fetchReceipt(text(form, "receipt"));
+  if (!found) return { error: "This receipt was deleted, or you are not part of it" };
+  const { receipt, items, claims } = found;
+  const split = splitReceipt(items, claims, receipt);
+  if (openItems(items, split).length > 0) {
+    refresh();
+    return { error: "Some items haven’t been claimed yet" };
+  }
+  // Only finish what the person was looking at: someone may have changed a claim since.
+  const result = await call("finish_receipt", {
+    p_receipt: receipt.id,
+    p_version: Number(text(form, "version")) || 0,
+    p_splits: split.people
+      .filter((p) => p.total !== 0)
+      .map((p) => ({ user_id: p.user_id, amount: p.total, weight: null })),
+  });
+  refresh();
+  if (result.error) return { error: result.error };
+}
+
+export async function reopenReceipt(form: FormData): Promise<ActionResult> {
+  const result = await call("reopen_receipt", { p_receipt: text(form, "receipt") });
+  refresh();
+  if (result.error) return { error: result.error };
+}
+
+export async function deleteReceipt(form: FormData): Promise<ActionResult> {
+  const result = await call("delete_receipt", { p_receipt: text(form, "receipt") });
+  if (result.error) return { error: result.error };
+  redirect(form.has("group") ? `/groups/${text(form, "group")}` : "/");
 }

@@ -26,7 +26,7 @@ export async function loadGroup(id: string, path = "") {
   if (!isUuid(id)) notFound();
   const session = await requireProfile(`/groups/${id}${path}`);
   const [group, balances] = await Promise.all([
-    session.supabase.from("groups").select("id, name, emoji, currency, join_code").eq("id", id).maybeSingle(),
+    session.supabase.from("groups").select("id, name, emoji, currency, join_code, kind").eq("id", id).maybeSingle(),
     session.supabase.rpc("group_balances", { p_group: id }),
   ]);
   if (group.error) throw new Error(group.error.message);

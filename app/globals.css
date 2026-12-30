@@ -146,7 +146,38 @@ ul.card.list { padding-block: 6px; }
 .code { font: 600 24px/1.4 "SF Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.06em; margin-top: 6px; }
 .danger { display: flex; flex-wrap: wrap; gap: 12px; }
 
+/* Receipts */
+.scan { display: grid; gap: 12px; }
+.scan .btn { position: relative; }
+.btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.btn .hidden-file { position: absolute; inset: 0; opacity: 0; margin: 0; min-height: 0; cursor: pointer; }
+.btn:has(.hidden-file:focus-visible) { outline: 2px solid var(--moss); outline-offset: 2px; }
+.photo { max-width: 100%; max-height: 420px; justify-self: center; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.lines { display: grid; gap: 8px; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) 48px 84px 36px; gap: 6px; align-items: center; font-size: 13px; }
+.line input:not([type="file"]) { margin: 0; padding-inline: 8px; }
+.line input:nth-child(2) { text-align: center; }
+.line input:nth-child(3) { text-align: right; }
+.line .btn { padding: 0; font-size: 18px; }
+.total { display: flex; justify-content: space-between; font-size: 18px; }
+.acting { display: block; margin-top: 12px; }
+.claim { display: grid; gap: 8px; padding: 12px 0; }
+.tag { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 8px; border-radius: 99px; background: var(--moss-soft); color: var(--moss); }
+.tag.open { background: rgba(168, 63, 39, 0.1); color: var(--rust); }
+.stepper { display: flex; align-items: center; gap: 6px; flex: none; }
+.stepper .btn { min-width: 40px; min-height: 40px; }
+.stepper input:not([type="file"]) { width: 58px; min-height: 40px; margin: 0; padding: 6px; text-align: center; }
+details summary { cursor: pointer; list-style: none; }
+details summary::-webkit-details-marker { display: none; }
+details summary .num::after { content: "▾"; color: var(--muted); margin-left: 8px; }
+details[open] summary .num::after { content: "▴"; }
+.breakdown { font-size: 14px; color: var(--muted); padding-bottom: 12px; }
+.breakdown div { display: flex; justify-content: space-between; }
+.finish { margin-top: 12px; }
+
 @media (max-width: 420px) {
+  .head:has(.actions) { flex-wrap: wrap; }
+  .head .actions, .head .actions .btn { flex: 1; }
   .summary .actions, .summary .actions .btn { flex: 1; }
   .summary .actions .btn { padding-inline: 10px; }
 }

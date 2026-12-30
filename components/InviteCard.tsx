@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { formatJoinCode } from "@/lib/join-code";
 
-export function InviteCard({ code, groupName }: { code: string; groupName: string }) {
+export function InviteCard({ code, groupName, note }: {
+  code: string;
+  groupName: string;
+  /** Replaces the usual line under the heading. */
+  note?: string;
+}) {
   const [message, setMessage] = useState("");
 
   async function share() {
@@ -29,7 +34,7 @@ export function InviteCard({ code, groupName }: { code: string; groupName: strin
     <section className="card invite">
       <div>
         <h2>Invite people</h2>
-        <p className="muted">Share the link, or read out the code.</p>
+        <p className="muted">{note ?? "Share the link, or read out the code."}</p>
         <p className="code">{formatJoinCode(code)}</p>
       </div>
       <button type="button" className="btn" onClick={share}>Share invite link</button>

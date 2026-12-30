@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { deleteConversion, deletePayment } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { InviteCard } from "@/components/InviteCard";
@@ -8,6 +9,7 @@ import { RefreshOnFocus } from "@/components/RefreshOnFocus";
 import { categoryEmoji } from "@/lib/categories";
 import { isSettled, loadGroup, nameOf } from "@/lib/groups";
 import { balanceList, formatMoney } from "@/lib/money";
+import { linkedReceipt } from "@/lib/receipts";
 import { transfersByCurrency } from "@/lib/settle";
 
 export const metadata: Metadata = { title: "Group" };
@@ -30,9 +32,9 @@ export default async function GroupPage({
   const show = Math.min(MAX, Math.max(PAGE, Math.trunc(Number((await searchParams).show)) || PAGE));
 
   // The newest `show` of each kind always contain the newest `show` overall.
-  const [expenses, payments, conversions] = await Promise.all([
+  const [expenses, payments, conversions, receipts] = await Promise.all([
     supabase.from("expenses")
-      .select("id, description, category, amount, currency, paid_by, spent_on, created_at, expense_splits(user_id, amount)")
+      .select("id, description, category, amount, currency, paid_by, spent_on, created_at, expense_splits(user_id, amount), receipts(id)")
       .eq("group_id", id)
       .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .limit(show + 1),
@@ -46,10 +48,16 @@ export default async function GroupPage({
       .eq("group_id", id)
       .order("converted_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .limit(show + 1),
+    supabase.from("receipts").select("id, title, spent_on, paid_by")
+      .eq("group_id", id).is("expense_id", null)
+      .order("created_at", { ascending: false }).order("id"),
   ]);
   if (expenses.error) throw new Error(expenses.error.message);
   if (payments.error) throw new Error(payments.error.message);
   if (conversions.error) throw new Error(conversions.error.message);
+  if (receipts.error) throw new Error(receipts.error.message);
+  const single = group.kind === "receipt";
+  if (single && receipts.data.length > 0) redirect(`/receipts/${receipts.data[0].id}`);
 
   const feed = [
     ...expenses.data.map((e) => ({ kind: "expense" as const, date: e.spent_on as string, ...e })),
@@ -80,12 +88,32 @@ export default async function GroupPage({
       <section className="card summary">
         <Net nets={me.nets} currency={group.currency} />
         <div className="actions">
-          <Link href={`/groups/${id}/expenses/new`} className="btn">Add expense</Link>
+          {!single && <Link href={`/groups/${id}/expenses/new`} className="btn">Add expense</Link>}
+          {!single && <Link href={`/receipts/new?group=${id}`} className="btn ghost">Split receipt</Link>}
           {!alone && <Link href={`/groups/${id}/settle`} className="btn ghost">Record payment</Link>}
         </div>
       </section>
 
       {alone && <InviteCard code={group.join_code} groupName={group.name} />}
+
+      {receipts.data.length > 0 && (
+        <section className="card">
+          <h2>Receipts to claim</h2>
+          <ul className="list">
+            {receipts.data.map((r) => (
+              <li key={r.id}>
+                <Link href={`/receipts/${r.id}`} className="item">
+                  <span className="avatar" aria-hidden>🧾</span>
+                  <span className="grow">
+                    <strong>{r.title}</strong>
+                    <small>{day(r.spent_on)} · {name(r.paid_by)} paid · not in the balances yet</small>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {transfers.length > 0 && (
         <section className="card">
@@ -151,10 +179,11 @@ export default async function GroupPage({
             }
             const share = item.expense_splits.find((s) => s.user_id === userId)?.amount ?? 0;
             const effect = (item.paid_by === userId ? item.amount : 0) - share;
+            const receipt = linkedReceipt(item.receipts);
             const money = (minor: number) => formatMoney(minor, item.currency);
             return (
               <li key={item.id}>
-                <Link href={`/groups/${id}/expenses/${item.id}`} className="item">
+                <Link href={receipt ? `/receipts/${receipt}` : `/groups/${id}/expenses/${item.id}`} className="item">
                   <span className="avatar" aria-hidden>{categoryEmoji(item.category)}</span>
                   <span className="grow">
                     <strong>{item.description}</strong>

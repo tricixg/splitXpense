@@ -5,6 +5,8 @@ Share expenses with friends and see who owes whom.
 - Accounts with an email magic link, a password, or both
 - Join a group by opening an invite link or typing its 8-character code
 - Split equally, by exact amounts, by percentage or by shares
+- Scan a receipt and let everyone claim what they had, or a share of an item. Service charge, GST,
+  discounts and rounding follow in proportion. Works in a group, or on its own with a code or link
 - Suggested payments to settle up, and a record of payments made
 - A base currency per group; expenses and payments can be in any currency, and balances in other
   currencies can be converted to the base one at a rate you enter when settling up
@@ -38,7 +40,10 @@ Open http://localhost:3000. Emails are not sent; read them at http://127.0.0.1:5
    `confirmation.html` and `recovery.html`. With the default templates, links only work in the
    browser that asked for them, which fails when a mail app opens its own browser.
 5. **Authentication → Email provider:** set the minimum password length to 8.
-6. **Vercel:** import this repository and set the two variables in `.env.example`.
+6. **Vercel:** import this repository and set the variables in `.env.example`. `ANTHROPIC_API_KEY`
+   (from https://platform.claude.com) is what reads receipt photos. Without it, people type the items in.
+
+When updating, run new migrations before deploying the code that uses them.
 
 ## How it works
 
@@ -50,6 +55,11 @@ Open http://localhost:3000. Emails are not sent; read them at http://127.0.0.1:5
 - Browsers can read only their own groups (row level security) and cannot write to tables. Every
   change goes through a SQL function that checks membership and locks the group
   (`supabase/migrations`), called from `app/actions.ts`.
+- A receipt belongs to a group; one split on its own gets a small group of kind `receipt`, so codes,
+  balances and payments work the same. Claims are kept apart from the balances until someone finishes
+  the receipt, which saves an ordinary expense. Reopening it removes that expense (`lib/receipt.ts`).
+- Receipt photos are made smaller in the browser, sent to Claude to be read and not stored. Each
+  person can have 20 read a day (`lib/scan.ts`).
 - Any member can add, edit or delete expenses and payments. Owners can also rename the group, replace
   the invite code, remove people and delete the group.
 - People can only leave, or be removed, with a zero balance. Their name stays on old expenses.

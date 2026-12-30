@@ -288,6 +288,146 @@ describe("leaving", () => {
   });
 });
 
+describe("receipts", () => {
+  const [RICE, BEER] = ["1", "2"].map((n) => `20000000-0000-4000-8000-00000000000${n}`);
+  let receipt: string;
+
+  const items = (...rows: [string, string, number, number][]) =>
+    JSON.stringify(rows.map(([itemId, name, quantity, amount]) => ({ id: itemId, name, quantity, amount })));
+  /** Rice 10.00 and 3 beers 30.00, 10% service, 9% GST: 47.96. */
+  const saveReceipt = (user: string, groupId: string | null, rid: string, isNew = true, rows = items([RICE, "Rice", 1, 1000], [BEER, "Beer", 3, 3000]), paidBy = user, discount = 0) =>
+    as(user, "select save_receipt($1,$2,$3,'Lau Pa Sat','food','SGD',$4,'2026-12-30',400,396,$5,0,$6)",
+      [groupId, rid, isNew, paidBy, discount, rows]);
+  const claim = (user: string, item: string, users: string[], shares: number) =>
+    as(user, "select claim_item($1,$2,$3,$4)", [receipt, item, users, shares]);
+  const read = async (user = ANN) =>
+    (await as<{ version: number; expense_id: string | null; group_id: string }>(user, "select * from receipts where id=$1", [receipt]))[0];
+  const finish = async (user: string, splits: string, version?: number) =>
+    as(user, "select finish_receipt($1,$2,$3)", [receipt, version ?? (await read(user)).version, splits]);
+
+  beforeEach(async () => {
+    receipt = id();
+    await db.query("delete from receipts");
+    await saveReceipt(ANN, group, receipt);
+  });
+
+  it("is claimed, finished into the balances once, and can be reopened", async () => {
+    await claim(BEN, RICE, [BEN], 1);
+    await claim(ANN, BEER, [ANN, CAT], 1.5);
+    expect(await nets()).toEqual({ [ANN]: 0, [BEN]: 0, [CAT]: 0 });
+    const shares = split([ANN, 1799], [BEN, 1199], [CAT, 1798]);
+    const { version } = await read();
+    await finish(BEN, shares);
+    await finish(CAT, shares, version); // a second tap changes nothing
+    expect(await nets()).toEqual({ [ANN]: 2997, [BEN]: -1199, [CAT]: -1798 });
+    await expect(claim(BEN, RICE, [BEN], 0)).rejects.toThrow(/finished/);
+    await expect(saveReceipt(ANN, group, receipt, false)).rejects.toThrow(/finished/);
+
+    await as(CAT, "select reopen_receipt($1)", [receipt]);
+    expect(await nets()).toEqual({ [ANN]: 0, [BEN]: 0, [CAT]: 0 });
+    await claim(BEN, RICE, [BEN], 0);
+    await finish(ANN, split([ANN, 4796]));
+    await as(ANN, "select delete_expense($1,$2)", [group, (await read()).expense_id]);
+    expect((await read()).expense_id).toBeNull();
+  });
+
+  it("is not finished with outdated or wrong shares", async () => {
+    const { version } = await read();
+    await claim(BEN, RICE, [BEN], 1);
+    await expect(finish(ANN, split([ANN, 4796]), version)).rejects.toThrow(/just changed/);
+    await expect(finish(ANN, split([ANN, 4000]))).rejects.toThrow(/add up/);
+    await expect(finish(ANN, split([EVE, 4796]))).rejects.toThrow(/no longer in the group/);
+  });
+
+  it("keeps claims on items that stay when it is edited", async () => {
+    await claim(BEN, RICE, [BEN], 1);
+    await claim(BEN, BEER, [BEN], 2);
+    await saveReceipt(CAT, group, receipt, false, items([RICE, "Chicken rice", 1, 1200]), ANN);
+    expect(await as(ANN, "select i.name, i.amount, c.user_id from receipt_items i join receipt_claims c on c.item_id=i.id"))
+      .toEqual([{ name: "Chicken rice", amount: 1200, user_id: BEN }]);
+  });
+
+  it("checks amounts and who paid", async () => {
+    await expect(saveReceipt(ANN, group, id(), true, "[]")).rejects.toThrow(/at least one item/);
+    await expect(saveReceipt(ANN, group, id(), true, items([id(), "Rice", 1, 0]))).rejects.toThrow(/at least one item/);
+    await expect(saveReceipt(ANN, group, id(), true, undefined, ANN, 4001)).rejects.toThrow(/discount/);
+    await expect(saveReceipt(ANN, group, id(), true, undefined, EVE)).rejects.toThrow(/no longer in the group/);
+  });
+
+  it("is private to its group, and cannot be written to around the functions", async () => {
+    await claim(BEN, RICE, [BEN], 1);
+    for (const table of ["receipts", "receipt_items", "receipt_claims"]) {
+      expect((await as(CAT, `select * from ${table}`)).length, table).toBeGreaterThan(0);
+      expect(await as(EVE, `select * from ${table}`), table).toEqual([]);
+      await expect(as(null, `select * from ${table}`), table).rejects.toThrow(/permission denied/);
+      await expect(as(BEN, `delete from ${table}`), table).rejects.toThrow(/permission denied/);
+    }
+    await expect(saveReceipt(EVE, group, id())).rejects.toThrow(/not a member/);
+    await expect(saveReceipt(EVE, null, receipt, false)).rejects.toThrow(/not part of it/);
+    await expect(claim(EVE, RICE, [EVE], 1)).rejects.toThrow(/not part of it/);
+    await expect(claim(ANN, RICE, [EVE], 1)).rejects.toThrow(/not on this receipt/);
+    for (const call of ["reopen_receipt($1)", "delete_receipt($1)", "finish_receipt($1,1,'[]')"]) {
+      await expect(as(EVE, `select ${call}`, [receipt]), call).rejects.toThrow(/not part of it/);
+    }
+    await expect(as(BEN, "select private.lock_receipt($1)", [receipt])).rejects.toThrow(/permission denied/);
+    await expect(as(null, "select start_receipt_scan()")).rejects.toThrow(/permission denied/);
+  });
+
+  it("cannot take over an item of another receipt", async () => {
+    const other = id();
+    await saveReceipt(EVE, null, other, true, items([RICE, "Mine", 1, 5], [id(), "Tea", 1, 100]));
+    expect(await as(ANN, "select name, amount from receipt_items where id=$1", [RICE])).toEqual([{ name: "Rice", amount: 1000 }]);
+  });
+
+  it("works on its own, joined by code", async () => {
+    receipt = id();
+    const rows = items([id(), "Rice", 1, 1000]);
+    for (let i = 0; i < 2; i++) await saveReceipt(EVE, null, receipt, true, rows); // double submit
+    const own = (await as<{ id: string; kind: string; open_receipts: number }>(EVE, "select * from my_groups()"))
+      .filter((g) => g.kind === "receipt" && g.open_receipts === 1);
+    const { group_id } = await read(EVE);
+    expect(own.filter((g) => g.id === group_id)).toHaveLength(1);
+    const [{ join_code }] = await as<{ join_code: string }>(EVE, "select join_code from groups where id=$1", [group_id]);
+    expect(await as(BEN, "select name, kind from preview_group($1)", [join_code])).toEqual([{ name: "Lau Pa Sat", kind: "receipt" }]);
+    await as(BEN, "select join_group($1)", [join_code]);
+    const [{ id: rice }] = await as<{ id: string }>(BEN, "select id from receipt_items where receipt_id=$1", [receipt]);
+    await claim(BEN, rice, [BEN], 1);
+    await expect(saveReceipt(BEN, group_id, id(), true, items([id(), "Tea", 1, 100]))).rejects.toThrow(/new receipt/);
+    await finish(BEN, split([BEN, 1796]));
+    const [mine] = await as<{ net: number }>(BEN, "select net from my_groups() where id=$1", [group_id]);
+    expect(Number(mine.net)).toBe(-1796);
+
+    await expect(as(BEN, "select delete_receipt($1)", [receipt])).rejects.toThrow(/owner/);
+    await as(EVE, "select delete_receipt($1)", [receipt]);
+    expect((await db.query("select 1 from groups where id=$1", [group_id])).rows).toEqual([]);
+  });
+
+  it("is deleted with its expense, and with its group", async () => {
+    await claim(BEN, RICE, [BEN], 1);
+    await finish(ANN, split([BEN, 4796]));
+    await as(CAT, "select delete_receipt($1)", [receipt]);
+    expect(await nets()).toEqual({ [ANN]: 0, [BEN]: 0, [CAT]: 0 });
+    await saveReceipt(ANN, group, id());
+    await as(ANN, "select delete_group($1)", [group]);
+    expect((await db.query("select 1 from receipts")).rows).toEqual([]);
+  });
+
+  it("drops the claims of someone who leaves, but not whoever paid", async () => {
+    await claim(BEN, RICE, [BEN, CAT], 1);
+    const { version } = await read();
+    await as(BEN, "select remove_member($1,$2)", [group, BEN]);
+    expect(await as(CAT, "select user_id from receipt_claims")).toEqual([{ user_id: CAT }]);
+    expect((await read()).version).toBeGreaterThan(version);
+    await expect(as(ANN, "select remove_member($1,$2)", [group, ANN])).rejects.toThrow(/open receipts/);
+  });
+
+  it("limits how many photos are read a day", async () => {
+    for (let i = 0; i < 20; i++) await as(CAT, "select start_receipt_scan()");
+    await expect(as(CAT, "select start_receipt_scan()")).rejects.toThrow(/20 receipts/);
+    await as(BEN, "select start_receipt_scan()");
+  });
+});
+
 describe("names", () => {
   it("copies the sign-up name, leaves blanks for the welcome page, and can be changed", async () => {
     expect(await as(EVE, "select display_name from profiles where id=$1", [EVE])).toEqual([{ display_name: null }]);
