@@ -1,4 +1,40 @@
-<h2>Sign in to SplitXpense</h2>
-<p>Tap the link below to sign in. It works once and expires in an hour.</p>
-<p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Sign in</a></p>
-<p>If you didn't ask for this, you can ignore this email.</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light only">
+  <title>Sign in to SplitXpense</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f1e8;">
+<div style="display:none;max-height:0;overflow:hidden;">Your sign-in link is ready.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f1e8" style="background-color:#f4f1e8;">
+<tr><td align="center" style="padding:36px 16px 40px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+    <tr><td align="center" style="padding-bottom:22px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="36" height="36" align="center" valign="middle" bgcolor="#2f5d3a" aria-hidden="true" style="background-color:#2f5d3a;border-radius:9px;color:#f4f1e8;font:700 21px/36px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">%</td>
+        <td style="padding-left:10px;color:#11201a;font:700 25px/36px 'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;">SplitXpense</td>
+      </tr></table>
+    </td></tr>
+    <tr><td bgcolor="#fffdf6" style="background-color:#fffdf6;border:1px solid #dcd4bd;border-radius:18px;padding:32px 28px;">
+      <h1 style="margin:0 0 12px;color:#11201a;font:600 26px/1.25 'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;">Sign in to SplitXpense</h1>
+      <p style="margin:0 0 24px;color:#11201a;font:400 16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">Tap the button below and you're in. No password needed.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td align="center" bgcolor="#2f5d3a" style="background-color:#2f5d3a;border-radius:10px;">
+          <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email" style="display:block;padding:15px 18px;color:#fffdf6;font:600 16px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;text-decoration:none;">Sign in</a>
+        </td>
+      </tr></table>
+      <p style="margin:20px 0 0;color:#6b644e;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">This link works once and expires in an hour.</p>
+      <p style="margin:20px 0 0;padding-top:18px;border-top:1px solid #dcd4bd;color:#6b644e;font:400 13px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">Button not working? Copy this link into your browser:<br>
+        <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email" style="color:#2f5d3a;word-break:break-all;">{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email</a></p>
+    </td></tr>
+    <tr><td align="center" style="padding:20px 12px 0;color:#6b644e;font:400 13px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
+      If you didn't ask for this, you can ignore this email.<br>
+      Share expenses with friends and see who owes whom.
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>
