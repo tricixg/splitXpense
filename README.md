@@ -21,6 +21,8 @@ Share expenses with friends and see who owes whom.
 
 **Stack:** Next.js 16 (App Router), React 19, TypeScript, Supabase (Postgres + Auth), Vercel, Vitest.
 
+`/features` shows the main features to people who have not signed up yet.
+
 ## Run it locally
 
 Needs Node 20+ and Docker.

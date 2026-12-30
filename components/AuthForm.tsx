@@ -46,8 +46,8 @@ function explain(error: { code?: string; message: string }): string {
   }
 }
 
-export function AuthForm({ next, initialError }: { next: string; initialError: string }) {
-  const [tab, setTab] = useState<Tab>("signin");
+export function AuthForm({ next, initialTab, initialError }: { next: string; initialTab: Tab; initialError: string }) {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [method, setMethod] = useState<Method>("link");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
