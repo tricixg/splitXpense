@@ -232,6 +232,35 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
   .summary .actions .btn { flex: 1; }
   .summary .actions .btn { padding-inline: 10px; }
 }
+
+/* Bottom navigation, phones only */
+.tabbar { display: none; }
+@media (max-width: 640px) {
+  :root { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
+  html:has(.tabbar) { scroll-padding-bottom: calc(var(--tabbar) + 16px); }
+  .topbar .topbar-account { display: none; }
+  .page:has(+ .tabbar) { padding-bottom: calc(24px + var(--tabbar)); }
+  .tabbar {
+    display: block; position: fixed; inset: auto 0 0; z-index: 10; height: var(--tabbar);
+    padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+    background: var(--card); border-top: 1px solid var(--line);
+  }
+  .tabbar > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 100%; }
+  .tabbar a {
+    display: grid; align-content: center; justify-items: center; gap: 3px;
+    color: var(--muted); font-size: 12px; line-height: 1.2; text-decoration: none; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tabbar a:focus-visible { outline-offset: -3px; }
+  .tab-icon { display: grid; place-items: center; width: 56px; height: 30px; border-radius: 99px; transition: background 0.18s, scale 0.15s ease-out; }
+  .tabbar a:active .tab-icon { scale: 0.94; }
+  .tabbar a[aria-current], .tabbar a:has([data-pending]) { color: var(--moss); font-weight: 600; }
+  .tabbar a[aria-current] .tab-icon, .tab-icon[data-pending] { background: var(--moss-soft); }
+  /* The tapped tab takes over the highlight before its page arrives. */
+  .tabbar:has([data-pending]) a:not(:has([data-pending])) { color: var(--muted); font-weight: 400; }
+  .tabbar:has([data-pending]) a:not(:has([data-pending])) .tab-icon { background: none; }
+}
+
 /* Motion. Only transform, scale and opacity move, so nothing around them is laid out again. */
 @keyframes enter { from { opacity: 0; scale: 0.97; } }
 .enter, .done { animation: enter 0.2s ease-out; }
