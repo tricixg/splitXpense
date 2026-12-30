@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { pollWhileVisible } from "@/lib/poll";
 
 /**
  * Shows what others added while this tab or app was in the background. With `seconds`, also
@@ -9,16 +10,6 @@ import { useRouter } from "next/navigation";
  */
 export function RefreshOnFocus({ seconds }: { seconds?: number }) {
   const router = useRouter();
-  useEffect(() => {
-    const onChange = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    document.addEventListener("visibilitychange", onChange);
-    const timer = seconds ? setInterval(onChange, seconds * 1000) : undefined;
-    return () => {
-      document.removeEventListener("visibilitychange", onChange);
-      clearInterval(timer);
-    };
-  }, [router, seconds]);
+  useEffect(() => pollWhileVisible(() => router.refresh(), seconds), [router, seconds]);
   return null;
 }

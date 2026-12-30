@@ -5,17 +5,19 @@ import { unstable_rethrow } from "next/navigation";
 import { saveStay } from "@/app/actions";
 import { CategorySelect } from "@/components/CategorySelect";
 import { localToday } from "@/components/DateInput";
+import { JustJoined } from "@/components/JustJoined";
 import type { Basics, SwitchCategory } from "@/components/NewExpense";
 import { ACCOMMODATION } from "@/lib/categories";
 import { CURRENCIES, currencyDecimals, formatMoney, parseAmount, toInput } from "@/lib/money";
+import type { Person } from "@/lib/people";
 import { allocate } from "@/lib/split";
 import {
   MAX_NIGHTS, nightCost, nightCount, occupancy, parseStay, stayDay, stayShares,
   type StayDraft, type StaySplit,
 } from "@/lib/stay";
+import { usePeople } from "@/lib/use-people";
 import { useReady } from "@/lib/use-ready";
 
-type Person = { user_id: string; name: string };
 export type ExistingStay = StayDraft & {
   id: string; version: number; description: string; paidBy: string; date: string;
 };
@@ -27,7 +29,7 @@ const SPLITS: { id: StaySplit; label: string; about: string }[] = [
 ];
 
 export function StayForm({
-  groupId, baseCurrency, people, viewerId, existing, basics, onSwitch,
+  groupId, baseCurrency, people: initialPeople, viewerId, existing, basics, onSwitch,
 }: {
   groupId: string;
   baseCurrency: string;
@@ -39,6 +41,7 @@ export function StayForm({
   /** Called when another category is picked, which goes back to that form. */
   onSwitch?: SwitchCategory;
 }) {
+  const { people, joined } = usePeople(groupId, basics?.people ?? initialPeople);
   const [description, setDescription] = useState(existing?.description ?? basics?.description ?? "");
   const [amount, setAmount] = useState(existing?.amount ?? basics?.amount ?? "");
   const [currency, setCurrency] = useState(existing?.currency ?? basics?.currency ?? baseCurrency);
@@ -49,11 +52,15 @@ export function StayForm({
   const [fee, setFee] = useState(existing?.fee ?? "");
   const [prices, setPrices] = useState<string[] | null>(existing?.prices ?? null);
   /** Person → whether they are there on each night. Can be longer than the stay, see `resize`. */
-  const [there, setThere] = useState<Record<string, boolean[]>>(() =>
+  const [chosen, setThere] = useState<Record<string, boolean[]>>(() =>
     Object.fromEntries(people.map((p) => {
       const own = existing?.guests.find((g) => g.user_id === p.user_id)?.nights ?? [];
       return [p.user_id, Array.from({ length: nights }, (_, i) => !existing || own.includes(i))];
     }))
+  );
+  // People who join while the form is open have no nights until someone picks them.
+  const there: Record<string, boolean[]> = Object.fromEntries(
+    people.map((p) => [p.user_id, chosen[p.user_id] ?? Array<boolean>(nights).fill(false)])
   );
   const [error, setError] = useState("");
   /** Whether to point out what is missing: only after trying to save. */
@@ -204,7 +211,7 @@ export function StayForm({
           </label>
           {onSwitch && (
             <CategorySelect value={ACCOMMODATION.id} accommodation autoFocus={Boolean(basics)} disabled={pending}
-              onChange={(next) => onSwitch(next, { description, amount, currency, paidBy, date })} />
+              onChange={(next) => onSwitch(next, { description, amount, currency, paidBy, date, people })} />
           )}
         </div>
       </div>
@@ -212,6 +219,8 @@ export function StayForm({
       <section className="card">
         <h2>Who’s staying which nights?</h2>
         <p className="muted">Tap a night to change it. Tap a name or date to fill or clear the whole line.</p>
+        <JustJoined people={joined.filter((p) => !there[p.user_id].slice(0, nights).includes(true))}
+          how="Tap their name to add them to every night." />
         <div className="nights-scroll">
           <table className="nights">
             <thead>

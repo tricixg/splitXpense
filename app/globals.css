@@ -267,6 +267,7 @@ details[open] summary .num::after { content: "▴"; }
 .nights td button.to { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .nights td button.from { box-shadow: inset 1px 0 var(--seam); }
 .warn { background: var(--rust-soft); color: var(--rust); border-radius: var(--r-sm); padding: 10px 12px; font-size: 14px; }
+.muted + .joined { margin-top: 10px; }
 .option { display: flex; align-items: center; gap: 12px; padding: 12px 0; font-size: 15px; font-weight: 400; cursor: pointer; }
 fieldset.card { gap: 0; }
 fieldset .option + .option, fieldset .list + .option, fieldset .muted + .option { border-top: 1px solid var(--line); }

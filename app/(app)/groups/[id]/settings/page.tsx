@@ -4,6 +4,7 @@ import { deleteGroup, removeMember, rotateCode, updateGroup } from "@/app/action
 import { ActionForm } from "@/components/ActionForm";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { InvitePeople } from "@/components/InvitePeople";
+import { RefreshOnFocus } from "@/components/RefreshOnFocus";
 import { loadGroup, nameOf } from "@/lib/groups";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -19,6 +20,7 @@ export default async function GroupSettingsPage({ params }: { params: Promise<{ 
 
   return (
     <>
+      <RefreshOnFocus seconds={10} />
       <Link href={`/groups/${id}`} className="back">← {group.name}</Link>
       <h1>{receipt ? "Receipt" : "Group"} settings</h1>
 

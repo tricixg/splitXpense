@@ -59,6 +59,8 @@ When updating, run new migrations before deploying the code that uses them.
 - Balances are kept per currency, and each currency's balances add up to zero. Converting a
   currency moves everyone's balance in it into the base currency at one rate, rounded the same way
   so the result still adds up to zero. A conversion can be undone like a payment.
+- An open group page looks for changes every 10 seconds. Expense forms look for new members just as
+  often and point them out, but leave them out of the split until they are added (`lib/use-people.ts`).
 - Browsers can read only their own groups (row level security) and cannot write to tables. Every
   change goes through a SQL function that checks membership and locks the group
   (`supabase/migrations`), called from `app/actions.ts`.
