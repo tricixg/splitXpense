@@ -24,3 +24,16 @@ export function suggestTransfers(balances: { user_id: string; net: number }[]): 
   }
   return transfers;
 }
+
+/** Suggested payments for each currency on its own, base currency first. */
+export function transfersByCurrency(
+  members: { user_id: string; nets: Record<string, number> }[],
+  base: string
+): (Transfer & { currency: string })[] {
+  const currencies = [...new Set(members.flatMap((m) => Object.keys(m.nets)))]
+    .sort((a, b) => (a === base ? -1 : b === base ? 1 : a.localeCompare(b)));
+  return currencies.flatMap((currency) =>
+    suggestTransfers(members.map((m) => ({ user_id: m.user_id, net: Number(m.nets[currency] ?? 0) })))
+      .map((t) => ({ ...t, currency }))
+  );
+}

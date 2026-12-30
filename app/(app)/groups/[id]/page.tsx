@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { deletePayment } from "@/app/actions";
+import { deleteConversion, deletePayment } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { InviteCard } from "@/components/InviteCard";
 import { Net } from "@/components/Net";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
 import { categoryEmoji } from "@/lib/categories";
-import { loadGroup, nameOf } from "@/lib/groups";
-import { formatMoney } from "@/lib/money";
-import { suggestTransfers } from "@/lib/settle";
+import { isSettled, loadGroup, nameOf } from "@/lib/groups";
+import { balanceList, formatMoney } from "@/lib/money";
+import { transfersByCurrency } from "@/lib/settle";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -30,33 +30,43 @@ export default async function GroupPage({
   const show = Math.min(MAX, Math.max(PAGE, Math.trunc(Number((await searchParams).show)) || PAGE));
 
   // The newest `show` of each kind always contain the newest `show` overall.
-  const [expenses, payments] = await Promise.all([
+  const [expenses, payments, conversions] = await Promise.all([
     supabase.from("expenses")
-      .select("id, description, category, amount, paid_by, spent_on, created_at, expense_splits(user_id, amount)")
+      .select("id, description, category, amount, currency, paid_by, spent_on, created_at, expense_splits(user_id, amount)")
       .eq("group_id", id)
       .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .limit(show + 1),
     supabase.from("settlements")
-      .select("id, from_user, to_user, amount, paid_on, created_at")
+      .select("id, from_user, to_user, amount, currency, paid_on, created_at")
       .eq("group_id", id)
       .order("paid_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
+      .limit(show + 1),
+    supabase.from("conversions")
+      .select("id, from_currency, to_currency, rate, converted_on, created_at")
+      .eq("group_id", id)
+      .order("converted_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .limit(show + 1),
   ]);
   if (expenses.error) throw new Error(expenses.error.message);
   if (payments.error) throw new Error(payments.error.message);
+  if (conversions.error) throw new Error(conversions.error.message);
 
   const feed = [
     ...expenses.data.map((e) => ({ kind: "expense" as const, date: e.spent_on as string, ...e })),
     ...payments.data.map((p) => ({ kind: "payment" as const, date: p.paid_on as string, ...p })),
+    ...conversions.data.map((c) => ({ kind: "conversion" as const, date: c.converted_on as string, ...c })),
   ].sort((a, b) =>
     `${b.date} ${b.created_at}`.localeCompare(`${a.date} ${a.created_at}`)
   );
 
-  const money = (minor: number) => formatMoney(minor, group.currency);
   const name = nameOf(members, userId);
-  const transfers = suggestTransfers(members);
-  const verb = (m: { user_id: string; net: number }) =>
-    `${m.net > 0 ? "get" : "owe"}${m.user_id === userId ? "" : "s"}${m.net > 0 ? " back" : ""}`;
+  const transfers = transfersByCurrency(members, group.currency);
+  const hasForeign = members.some((m) =>
+    Object.entries(m.nets).some(([c, net]) => c !== group.currency && Number(net) !== 0)
+  );
+  const verb = (userIdOf: string, net: number) =>
+    `${net > 0 ? "get" : "owe"}${userIdOf === userId ? "" : "s"}${net > 0 ? " back" : ""}`;
+  const rate = (value: number | string) => Number(value).toLocaleString("en-SG", { maximumFractionDigits: 10 });
   const alone = members.filter((m) => m.active).length === 1;
 
   return (
@@ -68,7 +78,7 @@ export default async function GroupPage({
       </div>
 
       <section className="card summary">
-        <Net net={me.net} currency={group.currency} />
+        <Net nets={me.nets} currency={group.currency} />
         <div className="actions">
           <Link href={`/groups/${id}/expenses/new`} className="btn">Add expense</Link>
           {!alone && <Link href={`/groups/${id}/settle`} className="btn ghost">Record payment</Link>}
@@ -80,16 +90,23 @@ export default async function GroupPage({
       {transfers.length > 0 && (
         <section className="card">
           <h2>To settle up</h2>
+          {hasForeign && (
+            <p className="muted">
+              Some balances are in other currencies.{" "}
+              <Link href={`/groups/${id}/convert`}>Convert them to {group.currency}</Link> to settle
+              everything in one currency, or pay each currency separately.
+            </p>
+          )}
           <ul className="list">
             {transfers.map((t) => (
-              <li key={`${t.from}${t.to}`} className="item">
+              <li key={`${t.currency}${t.from}${t.to}`} className="item">
                 <span className="grow">
                   <strong>{name(t.from)}</strong> {t.from === userId ? "pay" : "pays"}{" "}
                   <strong>{t.to === userId ? "you" : name(t.to)}</strong>
                 </span>
-                <span className="num">{money(t.amount)}</span>
+                <span className="num">{formatMoney(t.amount, t.currency)}</span>
                 <Link className="btn ghost sm"
-                  href={`/groups/${id}/settle?from=${t.from}&to=${t.to}&amount=${t.amount}`}>
+                  href={`/groups/${id}/settle?from=${t.from}&to=${t.to}&amount=${t.amount}&currency=${t.currency}`}>
                   Mark paid
                 </Link>
               </li>
@@ -103,6 +120,20 @@ export default async function GroupPage({
         {feed.length === 0 && <p className="muted">Nothing yet. Add the first expense.</p>}
         <ul className="list">
           {feed.slice(0, show).map((item) => {
+            if (item.kind === "conversion") {
+              return (
+                <li key={item.id} className="item">
+                  <span className="avatar" aria-hidden>💱</span>
+                  <span className="grow">
+                    {item.from_currency} balances converted to {item.to_currency}
+                    <small>{day(item.date)} · 1 {item.from_currency} = {rate(item.rate)} {item.to_currency}</small>
+                  </span>
+                  <ActionForm action={deleteConversion} submit="Undo" busy="…" className="" buttonClass="btn ghost sm"
+                    confirm={`Undo this conversion? Balances go back to ${item.from_currency}.`}
+                    values={{ group: id, conversion: item.id }} />
+                </li>
+              );
+            }
             if (item.kind === "payment") {
               return (
                 <li key={item.id} className="item">
@@ -111,7 +142,7 @@ export default async function GroupPage({
                     {name(item.from_user)} paid {item.to_user === userId ? "you" : name(item.to_user)}
                     <small>{day(item.date)}</small>
                   </span>
-                  <span className="num">{money(item.amount)}</span>
+                  <span className="num">{formatMoney(item.amount, item.currency)}</span>
                   <ActionForm action={deletePayment} submit="Undo" busy="…" className="" buttonClass="btn ghost sm"
                     confirm="Delete this payment? Everyone’s balances will change back."
                     values={{ group: id, payment: item.id }} />
@@ -120,6 +151,7 @@ export default async function GroupPage({
             }
             const share = item.expense_splits.find((s) => s.user_id === userId)?.amount ?? 0;
             const effect = (item.paid_by === userId ? item.amount : 0) - share;
+            const money = (minor: number) => formatMoney(minor, item.currency);
             return (
               <li key={item.id}>
                 <Link href={`/groups/${id}/expenses/${item.id}`} className="item">
@@ -145,14 +177,25 @@ export default async function GroupPage({
       <section className="card">
         <h2>Balances</h2>
         <ul className="list">
-          {members.filter((m) => m.active || m.net !== 0).map((m) => (
-            <li key={m.user_id} className="item">
-              <span className="grow">{name(m.user_id)}{!m.active && <small>left the group</small>}</span>
-              <span className={`num ${m.net > 0 ? "pos" : m.net < 0 ? "neg" : "muted"}`}>
-                {m.net === 0 ? "settled up" : `${verb(m)} ${money(Math.abs(m.net))}`}
-              </span>
-            </li>
-          ))}
+          {members.filter((m) => m.active || !isSettled(m)).map((m) => {
+            const lines = balanceList(m.nets, group.currency);
+            return (
+              <li key={m.user_id} className="item">
+                <span className="grow">{name(m.user_id)}{!m.active && <small>left the group</small>}</span>
+                {lines.length === 0 ? (
+                  <span className="num muted">settled up</span>
+                ) : (
+                  <span className="nets">
+                    {lines.map(([currency, net]) => (
+                      <span key={currency} className={`num ${net > 0 ? "pos" : "neg"}`}>
+                        {verb(m.user_id, net)} {formatMoney(Math.abs(net), currency)}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
 

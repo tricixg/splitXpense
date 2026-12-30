@@ -45,3 +45,22 @@ export function parseAmount(text: string, currency: string): number | null {
   const minor = Number(`${whole || "0"}${fraction.padEnd(decimals, "0")}`);
   return Number.isSafeInteger(minor) && minor <= MAX_AMOUNT ? minor : null;
 }
+
+/**
+ * Reads an exchange rate ("1.3456"): a positive number with up to 10 decimals, kept as text so
+ * the database stores exactly what was typed. Returns null for anything else.
+ */
+export function parseRate(text: string): string | null {
+  const trimmed = text.trim().replace(/,/g, "");
+  if (!/^\d{1,10}(\.\d{1,10})?$|^\.\d{1,10}$/.test(trimmed)) return null;
+  const normal = trimmed.startsWith(".") ? `0${trimmed}` : trimmed;
+  return Number(normal) > 0 ? normal : null;
+}
+
+/** Balances per currency, base currency first, then alphabetical; zeros left out. */
+export function balanceList(nets: Record<string, number>, base: string): [string, number][] {
+  return Object.entries(nets)
+    .map(([currency, net]) => [currency, Number(net)] as [string, number])
+    .filter(([, net]) => net !== 0)
+    .sort(([a], [b]) => (a === base ? -1 : b === base ? 1 : a.localeCompare(b)));
+}

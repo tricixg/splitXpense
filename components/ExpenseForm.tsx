@@ -5,7 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { saveExpense } from "@/app/actions";
 import { localToday } from "@/components/DateInput";
 import { CATEGORIES } from "@/lib/categories";
-import { formatMoney, parseAmount } from "@/lib/money";
+import { CURRENCIES, formatMoney, parseAmount } from "@/lib/money";
 import { computeSplits, type SplitMode } from "@/lib/split";
 import { useReady } from "@/lib/use-ready";
 
@@ -15,6 +15,7 @@ export type ExpenseDraft = {
   description: string;
   category: string;
   amount: string;
+  currency: string;
   paidBy: string;
   mode: SplitMode;
   date: string;
@@ -30,10 +31,11 @@ const MODES: { id: SplitMode; label: string }[] = [
 ];
 
 export function ExpenseForm({
-  groupId, currency, people, viewerId, existing,
+  groupId, baseCurrency, people, viewerId, existing,
 }: {
   groupId: string;
-  currency: string;
+  /** The group's currency, picked unless the expense was in another one. */
+  baseCurrency: string;
   people: Person[];
   viewerId: string;
   existing?: ExpenseDraft;
@@ -41,6 +43,7 @@ export function ExpenseForm({
   const [description, setDescription] = useState(existing?.description ?? "");
   const [category, setCategory] = useState(existing?.category ?? "food");
   const [amount, setAmount] = useState(existing?.amount ?? "");
+  const [currency, setCurrency] = useState(existing?.currency ?? baseCurrency);
   const [paidBy, setPaidBy] = useState(existing?.paidBy ?? viewerId);
   const [mode, setMode] = useState<SplitMode>(existing?.mode ?? "equal");
   const [date, setDate] = useState(existing?.date ?? "");
@@ -102,7 +105,7 @@ export function ExpenseForm({
           // The same id on every retry, so a flaky connection can't add the expense twice.
           id: existing?.id ?? (newId.current ??= crypto.randomUUID()),
           isNew: !existing,
-          description, category, amount, paidBy, mode, date,
+          description, category, amount, currency, paidBy, mode, date,
           people: chosen,
         });
         if (result?.error) setError(result.error);
@@ -122,15 +125,27 @@ export function ExpenseForm({
       </label>
       <div className="row2">
         <label>
-          Amount ({currency})
+          Amount
           <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
             placeholder="0.00" autoComplete="off" required className="amount" />
         </label>
         <label>
-          Date
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+          Currency
+          <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
         </label>
       </div>
+      {currency !== baseCurrency && (
+        <p className="muted">
+          Balances in {currency} are kept apart from {baseCurrency}. You can convert them to{" "}
+          {baseCurrency} when you settle up.
+        </p>
+      )}
+      <label>
+        Date
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      </label>
       <div className="row2">
         <label>
           Paid by

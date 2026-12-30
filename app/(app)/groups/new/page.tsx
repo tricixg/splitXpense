@@ -20,11 +20,14 @@ export default async function NewGroupPage() {
           </label>
           <EmojiPicker />
           <label>
-            Currency
+            Base currency
             <select name="currency" defaultValue="SGD">
               {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
             </select>
-            <small className="muted">Used for everything in this group. It can’t be changed later.</small>
+            <small className="muted">
+              The group’s main currency. You can still add expenses in other currencies during the
+              trip, and convert them to this one when you settle up. It can’t be changed later.
+            </small>
           </label>
         </ActionForm>
       </div>

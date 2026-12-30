@@ -6,7 +6,7 @@ import { RefreshOnFocus } from "@/components/RefreshOnFocus";
 import { requireProfile } from "@/lib/session";
 
 type GroupRow = {
-  id: string; name: string; emoji: string; currency: string; member_count: number; net: number;
+  id: string; name: string; emoji: string; currency: string; member_count: number; nets: Record<string, number>;
 };
 
 export default async function HomePage() {
@@ -39,7 +39,7 @@ export default async function HomePage() {
                   <strong>{g.name}</strong>
                   <small>{g.member_count} {g.member_count === 1 ? "person" : "people"}</small>
                 </span>
-                <Net net={g.net} currency={g.currency} />
+                <Net nets={g.nets} currency={g.currency} />
               </Link>
             </li>
           ))}

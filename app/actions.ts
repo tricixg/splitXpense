@@ -6,7 +6,7 @@ import { safeRelativeRedirectPath } from "@/lib/auth/safe-redirect";
 import { GROUP_EMOJIS, isCategory } from "@/lib/categories";
 import { isUuid } from "@/lib/groups";
 import { parseJoinCode } from "@/lib/join-code";
-import { isCurrency, parseAmount } from "@/lib/money";
+import { currencyDecimals, isCurrency, parseAmount, parseRate } from "@/lib/money";
 import { getSession } from "@/lib/session";
 import { SPLIT_MODES, computeSplits, type SplitMode } from "@/lib/split";
 
@@ -141,13 +141,14 @@ export type ExpenseInput = {
   amount: string;
   paidBy: string;
   mode: SplitMode;
+  currency: string;
   date: string;
   people: { user_id: string; input: string }[];
 };
 
 export async function saveExpense(input: ExpenseInput): Promise<ActionResult> {
-  const currency = await groupCurrency(input.groupId);
-  if (!currency) return { error: "You are not a member of this group" };
+  const currency = String(input.currency);
+  if (!isCurrency(currency)) return { error: "Choose a currency" };
   const description = String(input.description).trim();
   if (!description || description.length > 120) return { error: "Say what the expense was for" };
   const amount = parseAmount(String(input.amount), currency);
@@ -171,6 +172,7 @@ export async function saveExpense(input: ExpenseInput): Promise<ActionResult> {
     p_description: description,
     p_category: input.category,
     p_amount: amount,
+    p_currency: currency,
     p_paid_by: input.paidBy,
     p_split_mode: input.mode,
     p_spent_on: input.date,
@@ -189,8 +191,8 @@ export async function deleteExpense(form: FormData): Promise<ActionResult> {
 
 export async function recordPayment(form: FormData): Promise<ActionResult> {
   const group = text(form, "group");
-  const currency = await groupCurrency(group);
-  if (!currency) return { error: "You are not a member of this group" };
+  const currency = text(form, "currency");
+  if (!isCurrency(currency)) return { error: "Choose a currency" };
   const amount = parseAmount(text(form, "amount"), currency);
   if (!amount) return { error: "Enter an amount" };
   if (!isDate(text(form, "date"))) return { error: "Choose a date" };
@@ -200,6 +202,7 @@ export async function recordPayment(form: FormData): Promise<ActionResult> {
     p_from: text(form, "from"),
     p_to: text(form, "to"),
     p_amount: amount,
+    p_currency: currency,
     p_paid_on: text(form, "date"),
   });
   if (result.error) return { error: result.error };
@@ -210,6 +213,37 @@ export async function deletePayment(form: FormData): Promise<ActionResult> {
   const result = await call("delete_settlement", {
     p_group: text(form, "group"),
     p_id: text(form, "payment"),
+  });
+  if (result.error) return { error: result.error };
+  refresh();
+}
+
+/** Turns everyone's balance in one currency into the group's base currency. */
+export async function convertBalances(form: FormData): Promise<ActionResult> {
+  const group = text(form, "group");
+  const base = await groupCurrency(group);
+  if (!base) return { error: "You are not a member of this group" };
+  const from = text(form, "from");
+  if (!isCurrency(from) || from === base) return { error: "Choose a currency to convert" };
+  const rate = parseRate(text(form, "rate"));
+  if (!rate) return { error: `Enter how many ${base} one ${from} is worth` };
+  if (!isDate(text(form, "date"))) return { error: "Choose a date" };
+  const result = await call("convert_balances", {
+    p_group: group,
+    p_id: text(form, "id"),
+    p_from: from,
+    p_rate: rate,
+    p_scale: currencyDecimals(base) - currencyDecimals(from),
+    p_on: text(form, "date"),
+  });
+  if (result.error) return { error: result.error };
+  redirect(`/groups/${group}`);
+}
+
+export async function deleteConversion(form: FormData): Promise<ActionResult> {
+  const result = await call("delete_conversion", {
+    p_group: text(form, "group"),
+    p_id: text(form, "conversion"),
   });
   if (result.error) return { error: result.error };
   refresh();

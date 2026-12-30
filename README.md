@@ -6,7 +6,8 @@ Share expenses with friends and see who owes whom.
 - Join a group by opening an invite link or typing its 8-character code
 - Split equally, by exact amounts, by percentage or by shares
 - Suggested payments to settle up, and a record of payments made
-- One currency per group
+- A base currency per group; expenses and payments can be in any currency, and balances in other
+  currencies can be converted to the base one at a rate you enter when settling up
 
 **Stack:** Next.js 16 (App Router), React 19, TypeScript, Supabase (Postgres + Auth), Vercel, Vitest.
 
@@ -43,6 +44,9 @@ Open http://localhost:3000. Emails are not sent; read them at http://127.0.0.1:5
 
 - Amounts are integers in the currency's minor unit. Shares always add up to the total exactly;
   leftover cents go to the largest fractions first (`lib/split.ts`).
+- Balances are kept per currency, and each currency's balances add up to zero. Converting a
+  currency moves everyone's balance in it into the base currency at one rate, rounded the same way
+  so the result still adds up to zero. A conversion can be undone like a payment.
 - Browsers can read only their own groups (row level security) and cannot write to tables. Every
   change goes through a SQL function that checks membership and locks the group
   (`supabase/migrations`), called from `app/actions.ts`.

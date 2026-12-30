@@ -70,6 +70,8 @@ h2 { font-size: 17px; }
 .net { text-align: right; font-weight: 600; white-space: nowrap; }
 .net.muted { font-weight: 400; }
 .net small { color: inherit; font-weight: 400; font-size: 12px; }
+.nets { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.summary .nets { align-items: flex-start; }
 
 /* Buttons */
 .btn {

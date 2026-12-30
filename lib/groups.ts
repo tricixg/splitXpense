@@ -7,8 +7,15 @@ export type Member = {
   display_name: string;
   role: "owner" | "member";
   active: boolean;
+  /** Balance in the group's base currency. */
   net: number;
+  /** Every currency this person has a balance in; zeros are left out. */
+  nets: Record<string, number>;
 };
+
+/** True when someone has nothing left to settle in any currency. */
+export const isSettled = (m: Pick<Member, "nets">) =>
+  Object.values(m.nets).every((net) => Number(net) === 0);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: unknown): value is string =>

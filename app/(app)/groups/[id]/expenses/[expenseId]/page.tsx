@@ -35,7 +35,7 @@ export default async function ExpensePage({
       <p className="muted">Added by {name(expense.created_by)}. Changes affect everyone’s balances.</p>
       <ExpenseForm
         groupId={id}
-        currency={group.currency}
+        baseCurrency={group.currency}
         viewerId={userId}
         people={members
           .filter((m) => m.active || involved.has(m.user_id))
@@ -44,14 +44,15 @@ export default async function ExpensePage({
           id: expense.id,
           description: expense.description,
           category: expense.category,
-          amount: toInput(expense.amount, group.currency),
+          amount: toInput(expense.amount, expense.currency),
+          currency: expense.currency,
           paidBy: expense.paid_by,
           mode: expense.split_mode,
           date: expense.spent_on,
           inputs: Object.fromEntries(
             splits.map((s) => [
               s.user_id,
-              expense.split_mode === "exact" ? toInput(s.amount, group.currency) : String(s.weight ?? ""),
+              expense.split_mode === "exact" ? toInput(s.amount, expense.currency) : String(s.weight ?? ""),
             ])
           ),
         }}

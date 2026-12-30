@@ -105,3 +105,25 @@ describe("join codes", () => {
 
   it("formats for reading", () => expect(formatJoinCode("ABCD2345")).toBe("ABCD 2345"));
 });
+
+describe("currencies", () => {
+  it("reads exchange rates as typed", async () => {
+    const { parseRate } = await import("@/lib/money");
+    expect(parseRate("1.35")).toBe("1.35");
+    expect(parseRate(" .0091 ")).toBe("0.0091");
+    for (const bad of ["", "0", "0.000", "-1", "1e3", "abc", "1.2.3"]) expect(parseRate(bad)).toBeNull();
+  });
+
+  it("lists balances base currency first and suggests payments per currency", async () => {
+    const { balanceList } = await import("@/lib/money");
+    const { transfersByCurrency } = await import("@/lib/settle");
+    expect(balanceList({ USD: 5, SGD: -3, EUR: 0, AUD: 1 }, "SGD")).toEqual([["SGD", -3], ["AUD", 1], ["USD", 5]]);
+    expect(transfersByCurrency([
+      { user_id: "a", nets: { SGD: 100, USD: -50 } },
+      { user_id: "b", nets: { SGD: -100, USD: 50 } },
+    ], "SGD")).toEqual([
+      { from: "b", to: "a", amount: 100, currency: "SGD" },
+      { from: "a", to: "b", amount: 50, currency: "USD" },
+    ]);
+  });
+});

@@ -22,18 +22,32 @@ async function as<T = Record<string, unknown>>(user: string | null, sql: string,
 const split = (...parts: [string, number][]) =>
   JSON.stringify(parts.map(([user_id, amount]) => ({ user_id, amount, weight: null })));
 
-const save = (user: string, amount: number, paidBy: string, splits: string, expense = id(), isNew = true) =>
-  as(user, "select save_expense($1,$2,$3,'Dinner','food',$4,$5,'equal','2026-12-30',$6)", [
-    group, expense, isNew, amount, paidBy, splits,
+const save = (
+  user: string, amount: number, paidBy: string, splits: string, expense = id(), isNew = true,
+  currency = "SGD"
+) =>
+  as(user, "select save_expense($1,$2,$3,'Dinner','food',$4,$5,$6,'equal','2026-12-30',$7)", [
+    group, expense, isNew, amount, currency, paidBy, splits,
   ]).then(() => expense);
 
-const settle = (user: string, from: string, to: string, amount: number, sid = id()) =>
-  as(user, "select record_settlement($1,$2,$3,$4,$5,'2026-12-30')", [group, sid, from, to, amount]);
+const settle = (user: string, from: string, to: string, amount: number, sid = id(), currency = "SGD") =>
+  as(user, "select record_settlement($1,$2,$3,$4,$5,$6,'2026-12-30')", [group, sid, from, to, amount, currency]);
+
+const convert = (user: string, from: string, rate: string, scale = 0, cid = id()) =>
+  as(user, "select convert_balances($1,$2,$3,$4,$5,'2026-12-30')", [group, cid, from, rate, scale])
+    .then(() => cid);
 
 const nets = async (user = ANN) =>
   Object.fromEntries(
     (await as<{ user_id: string; net: number }>(user, "select * from group_balances($1)", [group]))
       .map((r) => [r.user_id, Number(r.net)])
+  );
+
+/** Every person's balance in every currency, e.g. { [ANN]: { SGD: 100, USD: -5 } }. */
+const allNets = async (user = ANN) =>
+  Object.fromEntries(
+    (await as<{ user_id: string; nets: Record<string, number> }>(user, "select * from group_balances($1)", [group]))
+      .map((r) => [r.user_id, r.nets])
   );
 
 beforeAll(async () => {
@@ -86,7 +100,11 @@ describe("privacy", () => {
   it("hides everything about a group from outsiders", async () => {
     await save(ANN, 900, ANN, split([ANN, 300], [BEN, 300], [CAT, 300]));
     await settle(BEN, BEN, ANN, 100);
-    for (const table of ["groups", "group_members", "expenses", "expense_splits", "settlements"]) {
+    await save(ANN, 900, ANN, split([BEN, 900]), id(), true, "USD");
+    await convert(ANN, "USD", "1.35");
+    for (const table of [
+      "groups", "group_members", "expenses", "expense_splits", "settlements", "conversions", "conversion_lines",
+    ]) {
       expect(await as(EVE, `select * from ${table}`), table).toEqual([]);
       await expect(as(null, `select * from ${table}`), table).rejects.toThrow(/permission denied/);
     }
@@ -97,6 +115,7 @@ describe("privacy", () => {
   it("blocks outsiders and signed-out visitors from every write", async () => {
     await expect(save(EVE, 100, ANN, split([ANN, 100]))).rejects.toThrow(/not a member/);
     await expect(settle(EVE, ANN, BEN, 5)).rejects.toThrow(/not a member/);
+    await expect(convert(EVE, "USD", "1.35")).rejects.toThrow(/not a member/);
     for (const call of ["delete_group($1)", "rotate_join_code($1)", "update_group($1,'x','x')"]) {
       await expect(as(EVE, `select ${call}`, [group]), call).rejects.toThrow(/not a member/);
     }
@@ -160,9 +179,71 @@ describe("balances", () => {
     const [{ create_group: other }] = await as<{ create_group: string }>(EVE, "select create_group('Mine','x','SGD')");
     await as(EVE, "select delete_expense($1,$2)", [other, e]);
     await expect(
-      as(EVE, "select save_expense($1,$2,false,'x','food',1,$3,'equal','2026-12-30',$4)", [other, e, EVE, split([EVE, 1])])
+      as(EVE, "select save_expense($1,$2,false,'x','food',1,'SGD',$3,'equal','2026-12-30',$4)", [other, e, EVE, split([EVE, 1])])
     ).rejects.toThrow(/deleted/);
     expect((await nets())[BEN]).toBe(-900);
+  });
+});
+
+describe("other currencies", () => {
+  it("keeps each currency's balances apart, with net in the base currency", async () => {
+    await save(ANN, 900, ANN, split([ANN, 300], [BEN, 300], [CAT, 300]));
+    await save(BEN, 3000, BEN, split([ANN, 1000], [BEN, 1000], [CAT, 1000]), id(), true, "USD");
+    expect(await nets()).toEqual({ [ANN]: 600, [BEN]: -300, [CAT]: -300 });
+    expect(await allNets()).toEqual({
+      [ANN]: { SGD: 600, USD: -1000 },
+      [BEN]: { SGD: -300, USD: 2000 },
+      [CAT]: { SGD: -300, USD: -1000 },
+    });
+    await settle(CAT, CAT, BEN, 1000, id(), "USD");
+    expect((await allNets())[CAT]).toEqual({ SGD: -300 });
+    const [mine] = await as<{ nets: object }>(ANN, "select nets from my_groups() where id=$1", [group]);
+    expect(mine.nets).toEqual({ SGD: 600, USD: -1000 });
+  });
+
+  it("can change the currency of an expense", async () => {
+    const e = await save(ANN, 900, ANN, split([BEN, 900]), id(), true, "USD");
+    await save(ANN, 900, ANN, split([BEN, 900]), e, false, "SGD");
+    expect(await allNets()).toEqual({ [ANN]: { SGD: 900 }, [BEN]: { SGD: -900 }, [CAT]: {} });
+  });
+
+  it("converts a currency to the base one, adding up to exactly zero, and can be undone", async () => {
+    // Ann is owed 666 yen, Ben and Cat owe 333 each; at 0.0091 SGD a yen (SGD has 2 more
+    // decimals) that is 606.06, -303.03 and -303.03 cents. Rounded down they fall 2 cents short,
+    // which go to the largest fractions: Ben's and Cat's.
+    await save(ANN, 1000, ANN, split([ANN, 334], [BEN, 333], [CAT, 333]), id(), true, "JPY");
+    await save(BEN, 100, BEN, split([ANN, 50], [BEN, 50]));
+    const c = await convert(BEN, "JPY", "0.0091", 2);
+    const after = await allNets();
+    expect(after).toEqual({
+      [ANN]: { SGD: 606 - 50 },
+      [BEN]: { SGD: 50 - 303 },
+      [CAT]: { SGD: -303 },
+    });
+    expect(Object.values(after).reduce((sum, n) => sum + (n.SGD ?? 0), 0)).toBe(0);
+    const [row] = await as(ANN, "select from_currency, to_currency, rate from conversions where id=$1", [c]);
+    expect(row).toEqual({ from_currency: "JPY", to_currency: "SGD", rate: "0.0091" });
+
+    await as(CAT, "select delete_conversion($1,$2)", [group, c]);
+    expect((await allNets())[CAT]).toEqual({ JPY: -333 });
+  });
+
+  it("rejects converting the base currency, bad rates, or nothing", async () => {
+    await save(ANN, 900, ANN, split([BEN, 900]), id(), true, "USD");
+    await expect(convert(ANN, "SGD", "1")).rejects.toThrow(/other than SGD/);
+    await expect(convert(ANN, "USD", "0")).rejects.toThrow(/above zero/);
+    await expect(convert(ANN, "EUR", "1.5")).rejects.toThrow(/Nobody has a EUR balance/);
+    const c = id();
+    await convert(ANN, "USD", "1.35", 0, c);
+    await convert(ANN, "USD", "1.35", 0, c); // a double submit is saved once
+    expect(await allNets()).toEqual({ [ANN]: { SGD: 1215 }, [BEN]: { SGD: -1215 }, [CAT]: {} });
+  });
+
+  it("needs every currency settled before leaving", async () => {
+    await save(ANN, 900, ANN, split([BEN, 900]), id(), true, "USD");
+    await expect(as(BEN, "select remove_member($1,$2)", [group, BEN])).rejects.toThrow(/Settle up/);
+    await settle(BEN, BEN, ANN, 900, id(), "USD");
+    await as(BEN, "select remove_member($1,$2)", [group, BEN]);
   });
 });
 

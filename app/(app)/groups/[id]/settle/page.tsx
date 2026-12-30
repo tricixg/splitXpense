@@ -3,8 +3,8 @@ import Link from "next/link";
 import { recordPayment } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
-import { loadGroup, nameOf } from "@/lib/groups";
-import { toInput } from "@/lib/money";
+import { isSettled, loadGroup, nameOf } from "@/lib/groups";
+import { CURRENCIES, isCurrency, toInput } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Record payment" };
 
@@ -18,11 +18,13 @@ export default async function SettlePage({
   const query = await searchParams;
   const { group, members, userId } = await loadGroup(id, "/settle");
   const name = nameOf(members, userId);
-  const people = members.filter((m) => m.active || m.net !== 0);
+  const people = members.filter((m) => m.active || !isSettled(m));
   const find = (value: unknown) => people.find((m) => m.user_id === value)?.user_id;
   const from = find(query.from) ?? userId;
   const to = find(query.to) ?? people.find((m) => m.user_id !== from)?.user_id;
   const amount = Number(query.amount);
+  const currency = typeof query.currency === "string" && isCurrency(query.currency)
+    ? query.currency : group.currency;
   const options = people.map((m) => (
     <option key={m.user_id} value={m.user_id}>{name(m.user_id)}</option>
   ));
@@ -40,12 +42,18 @@ export default async function SettlePage({
           </div>
           <div className="row2">
             <label>
-              Amount ({group.currency})
+              Amount
               <input name="amount" className="amount" inputMode="decimal" autoComplete="off" placeholder="0.00" required
-                defaultValue={Number.isSafeInteger(amount) && amount > 0 ? toInput(amount, group.currency) : ""} />
+                defaultValue={Number.isSafeInteger(amount) && amount > 0 ? toInput(amount, currency) : ""} />
             </label>
-            <label>Date<DateInput name="date" /></label>
+            <label>
+              Currency
+              <select name="currency" defaultValue={currency}>
+                {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </label>
           </div>
+          <label>Date<DateInput name="date" /></label>
         </ActionForm>
       </div>
     </>
