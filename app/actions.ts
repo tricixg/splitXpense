@@ -11,6 +11,8 @@ import { openItems, parseReceipt, splitReceipt, type ReceiptDraft } from "@/lib/
 import { fetchReceipt } from "@/lib/receipts";
 import { canScan, PHOTO_TYPES, readReceipt, type PhotoType, type Scan } from "@/lib/scan";
 import { getSession } from "@/lib/session";
+import { MAX_NIGHTS, parseStay, STAY_SPLITS, stayShares, type Stay, type StayDraft } from "@/lib/stay";
+import { fetchStay } from "@/lib/stays";
 import { SPLIT_MODES, computeSplits, type SplitMode } from "@/lib/split";
 
 export type ActionResult = { error?: string; done?: string } | void;
@@ -183,6 +185,89 @@ export async function saveExpense(input: ExpenseInput): Promise<ActionResult> {
   });
   if (result.error) return { error: result.error };
   redirect(`/groups/${input.groupId}`);
+}
+
+export type StayInput = StayDraft & {
+  groupId: string;
+  id: string;
+  isNew: boolean;
+  /** The version being changed, so nobody's nights are overwritten unseen. */
+  version: number | null;
+  description: string;
+  paidBy: string;
+  date: string;
+};
+
+async function writeStay(
+  input: Pick<StayInput, "groupId" | "id" | "isNew" | "version" | "description" | "paidBy" | "date" | "currency">,
+  stay: Stay
+) {
+  return call("save_stay", {
+    p_group: input.groupId,
+    p_id: input.id,
+    p_is_new: input.isNew,
+    p_version: input.version,
+    p_description: input.description,
+    p_amount: stay.total,
+    p_currency: input.currency,
+    p_paid_by: input.paidBy,
+    p_check_in: input.date,
+    p_nights: stay.nights,
+    p_split: stay.split,
+    p_fee: stay.fee,
+    p_prices: stay.prices,
+    p_guests: stay.guests,
+    // The shares are worked out here, not taken from the browser.
+    p_splits: stayShares(stay).map((s) => ({ ...s, weight: null })),
+  });
+}
+
+const isNights = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.length <= MAX_NIGHTS && value.every((n) => Number.isInteger(n));
+
+export async function saveStay(input: StayInput): Promise<ActionResult> {
+  if (
+    ![input?.description, input?.amount, input?.fee, input?.date, input?.currency].every((s) => typeof s === "string") ||
+    !isUuid(input.groupId) || !isUuid(input.id) || !isUuid(input.paidBy) || !STAY_SPLITS.includes(input.split) ||
+    !(input.version === null || Number.isInteger(input.version)) ||
+    !(input.prices === null || (Array.isArray(input.prices) && input.prices.length <= MAX_NIGHTS &&
+      input.prices.every((p) => typeof p === "string"))) ||
+    !Array.isArray(input.guests) || input.guests.length > 200 ||
+    !input.guests.every((g) => isUuid(g?.user_id) && isNights(g.nights))
+  ) {
+    return { error: "Something went wrong. Please try again." };
+  }
+  if (!isCurrency(input.currency)) return { error: "Choose a currency" };
+  const description = input.description.trim();
+  if (!description || description.length > 120) return { error: "Say where you are staying" };
+  if (!isDate(input.date)) return { error: "Choose a check-in date" };
+  const parsed = parseStay(input);
+  if (!parsed.ok) return { error: parsed.error };
+  const result = await writeStay({ ...input, isNew: Boolean(input.isNew), description }, parsed.stay);
+  if (result.error) return { error: result.error };
+  redirect(input.isNew ? `/groups/${input.groupId}` : `/groups/${input.groupId}/stays/${input.id}`);
+}
+
+/** Changes only the viewer's own nights, keeping everyone else's as they are now. */
+export async function saveMyNights(id: string, nights: number[]): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  if (!isNights(nights)) return { error: "Something went wrong. Please try again." };
+  const found = await fetchStay(id);
+  if (!found) return { error: "This stay was deleted, or you are not part of it" };
+  const { stay } = found;
+  if (nights.some((n) => n < 0 || n >= stay.nights)) {
+    return { error: "The number of nights was just changed. Reload the page and try again." };
+  }
+  const guests = stay.guests.filter((g) => g.user_id !== session.userId);
+  if (nights.length > 0) {
+    guests.push({ user_id: session.userId, nights: [...new Set(nights)].sort((a, b) => a - b) });
+  }
+  if (guests.length === 0) return { error: "Someone has to stay at least one night" };
+  const result = await writeStay({ ...found, isNew: false }, { ...stay, guests });
+  if (result.error) return { error: result.error };
+  refresh();
+  return { done: "Saved. Everyone’s balances are updated." };
 }
 
 export async function deleteExpense(form: FormData): Promise<ActionResult> {

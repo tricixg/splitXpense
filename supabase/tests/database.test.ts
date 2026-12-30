@@ -428,6 +428,80 @@ describe("receipts", () => {
   });
 });
 
+describe("stays", () => {
+  type Nights = Record<string, number[]>;
+  const saveStay = (user: string, over: {
+    stay?: string; isNew?: boolean; version?: number | null; guests?: Nights; splits?: string;
+    fee?: number; prices?: number[] | null; in?: string;
+  } = {}) => {
+    const { stay = id(), isNew = true, version = null, guests = { [ANN]: [0, 1], [BEN]: [1] },
+      splits = split([ANN, 750], [BEN, 250]), fee = 0, prices = null } = over;
+    return as(user, "select save_stay($1,$2,$3,$4,'Villa',1000,'SGD',$5,'2027-01-14',2,'night',$6,$7,$8,$9)", [
+      over.in ?? group, stay, isNew, version, ANN, fee, prices,
+      JSON.stringify(Object.entries(guests).map(([user_id, nights]) => ({ user_id, nights }))), splits,
+    ]).then(() => stay);
+  };
+
+  it("is an expense in the balances, saved once, and goes when it is deleted", async () => {
+    const stay = await saveStay(BEN);
+    await saveStay(BEN, { stay });
+    expect(await nets()).toEqual({ [ANN]: 250, [BEN]: -250, [CAT]: 0 });
+    expect(await as(CAT, "select nights, split, version from stays where expense_id=$1", [stay]))
+      .toEqual([{ nights: 2, split: "night", version: 1 }]);
+    await as(ANN, "select delete_expense($1,$2)", [group, stay]);
+    expect(await as(ANN, "select * from stay_guests where expense_id=$1", [stay])).toEqual([]);
+  });
+
+  it("replaces the nights when changed, but not from an outdated version", async () => {
+    const stay = await saveStay(ANN, { prices: [600, 300], fee: 100 });
+    const change = { stay, isNew: false, version: 1, guests: { [BEN]: [0, 1] }, splits: split([BEN, 1000]) };
+    await saveStay(BEN, change);
+    expect(await nets()).toEqual({ [ANN]: 1000, [BEN]: -1000, [CAT]: 0 });
+    expect(await as(ANN, "select user_id, nights from stay_guests where expense_id=$1", [stay]))
+      .toEqual([{ user_id: BEN, nights: [0, 1] }]);
+    await expect(saveStay(CAT, change)).rejects.toThrow(/just changed/);
+    await as(ANN, "select delete_expense($1,$2)", [group, stay]);
+    await expect(saveStay(CAT, { ...change, version: 2 })).rejects.toThrow(/deleted/);
+  });
+
+  it("checks nights, prices, fees and who is staying", async () => {
+    await expect(saveStay(ANN, { guests: { [ANN]: [0, 2], [BEN]: [1] } })).rejects.toThrow(/Check the nights/);
+    await expect(saveStay(ANN, { guests: { [ANN]: [0, 0], [BEN]: [1] } })).rejects.toThrow(/Check the nights/);
+    await expect(saveStay(ANN, { guests: { [ANN]: [-1], [BEN]: [1] } })).rejects.toThrow(/check constraint/);
+    await expect(saveStay(ANN, { guests: { [ANN]: [], [BEN]: [1] } })).rejects.toThrow(/check constraint/);
+    await expect(saveStay(ANN, { guests: { [ANN]: [0, 1] } })).rejects.toThrow(/who is staying/);
+    await expect(saveStay(ANN, { prices: [500, 499] })).rejects.toThrow(/add up/);
+    await expect(saveStay(ANN, { prices: [1000] })).rejects.toThrow(/check constraint/);
+    await expect(saveStay(ANN, { fee: 1001 })).rejects.toThrow(/add up/);
+    await expect(saveStay(ANN, { splits: split([ANN, 750], [BEN, 249]) })).rejects.toThrow(/add up/);
+    expect(await as(ANN, "select * from expenses where group_id=$1", [group])).toEqual([]);
+  });
+
+  it("is private to its group, and cannot be written to around the function", async () => {
+    const stay = await saveStay(ANN);
+    for (const table of ["stays", "stay_guests"]) {
+      expect(await as(EVE, `select * from ${table}`), table).toEqual([]);
+      await expect(as(null, `select * from ${table}`), table).rejects.toThrow(/permission denied/);
+      await expect(as(BEN, `delete from ${table}`), table).rejects.toThrow(/permission denied/);
+    }
+    await expect(saveStay(EVE)).rejects.toThrow(/not a member/);
+    await expect(as(null, "select save_stay(null,null,true,null,'',1,'',null,null,1,'',0,null,'[]','[]')"))
+      .rejects.toThrow(/permission denied/);
+    // Not through another group either.
+    const [{ create_group: other }] = await as<{ create_group: string }>(EVE, "select create_group('X','🏝️','SGD')");
+    await expect(saveStay(EVE, { stay, in: other, isNew: false, version: 1 })).rejects.toThrow(/deleted/);
+    await saveStay(EVE, { stay, in: other });
+    expect(await as(ANN, "select version from stays where expense_id=$1", [stay])).toEqual([{ version: 1 }]);
+  });
+
+  it("does not turn an ordinary expense into a stay", async () => {
+    const expense = await save(ANN, 900, ANN, split([BEN, 900]));
+    await saveStay(ANN, { stay: expense });
+    await expect(saveStay(ANN, { stay: expense, isNew: false, version: 1 })).rejects.toThrow(/deleted/);
+    expect(await as(ANN, "select * from stays where expense_id=$1", [expense])).toEqual([]);
+  });
+});
+
 describe("names", () => {
   it("copies the sign-up name, leaves blanks for the welcome page, and can be changed", async () => {
     expect(await as(EVE, "select display_name from profiles where id=$1", [EVE])).toEqual([{ display_name: null }]);
