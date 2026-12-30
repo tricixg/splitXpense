@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
         // The app's first address, before it was renamed. Keeps old invite links working.
         source: "/:path*",
         has: [{ type: "host", value: "splitpense.vercel.app" }],
-        destination: "https://splitxpense-sg.vercel.app/:path*",
+        destination: "https://splitxpense.app/:path*",
         permanent: false,
       },
     ];
