@@ -130,8 +130,7 @@ export function ReceiptForm({
         <section className="card scan">
           <h2>Scan the receipt</h2>
           <p className="muted">
-            Lay it flat and get the whole receipt in the photo. The photo is sent to Claude, an AI
-            service by Anthropic, to be read. SplitXpense doesn’t keep it.
+            Take a photo of the whole receipt and we’ll fill in the fields for you.
           </p>
           <label className="btn block" aria-disabled={!ready || reading}>
             {reading ? "Reading the receipt…" : preview ? "Use another photo" : "Take or choose a photo"}
