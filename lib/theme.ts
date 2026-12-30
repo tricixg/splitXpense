@@ -4,7 +4,7 @@ export type Theme = "light" | "dark";
 
 const COOKIE = "theme";
 
-/** The look chosen on this device: light unless dark mode was turned on in the top bar. */
+/** The look chosen on this device: light unless dark mode was turned on with the theme switch. */
 export async function getTheme(): Promise<Theme> {
   return (await cookies()).get(COOKIE)?.value === "dark" ? "dark" : "light";
 }

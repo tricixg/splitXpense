@@ -10,7 +10,7 @@ const TABS = [
   { href: "/account", label: "Account", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" },
 ];
 
-/** Bottom navigation on phones. A page inside a section, such as one group, lights up its tab too. */
+/** Main navigation: along the bottom on phones, in the sidebar on wider screens. A page inside a section, such as one group, lights up its tab too. */
 export function TabBar() {
   const pathname = usePathname();
   return (
@@ -28,7 +28,7 @@ export function TabBar() {
   );
 }
 
-/** Lights up as soon as its tab is tapped, while the page is still loading. */
+/** Lights up as soon as its tab is chosen, while the page is still loading. */
 function TabIcon({ path }: { path: string }) {
   const { pending } = useLinkStatus();
   return (
