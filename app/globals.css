@@ -140,7 +140,7 @@ ul.card.list { padding-block: 6px; }
 .summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
 .summary .net { text-align: left; font-size: 28px; }
 .summary .net small { font-size: 14px; }
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 .invite .done { flex-basis: 100%; overflow-wrap: anywhere; }
 .code { font: 600 24px/1.4 "SF Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.06em; margin-top: 6px; }
@@ -211,7 +211,8 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
 @media (max-width: 420px) {
   .head:has(.actions) { flex-wrap: wrap; }
   .head .actions, .head .actions .btn { flex: 1; }
-  .summary .actions, .summary .actions .btn { flex: 1; }
+  .summary .actions { flex: 1 1 100%; }
+  .summary .actions .btn { flex: 1; }
   .summary .actions .btn { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
