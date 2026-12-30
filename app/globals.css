@@ -320,6 +320,14 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
   .tabbar:has([data-pending]) a:not(:has([data-pending])) { background: none; }
 }
 
+/* Home: one column, or two where there is room beside the sidebar */
+.dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 1000px) {
+  .page:has(> .dash) { max-width: 1080px; padding-inline: 32px; }
+  .dash { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row2:has(+ .dash) { gap: 16px; }
+}
+
 @media (max-width: 640px) {
   :root { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
   html:has(.tabbar) { scroll-padding-bottom: calc(var(--tabbar) + 16px); }
