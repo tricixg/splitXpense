@@ -1,7 +1,7 @@
 /* Same palette and type as sgfinanceplanner, so the two apps look related. */
-/* Light is "Moss". Dark, further down, is "Midnight" and follows the device's setting. */
+/* Light is "Moss". Dark, further down, is "Midnight", turned on in Account. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --ink: #11201a;
   --paper: #f4f1e8;
   --card: #fffdf6;
@@ -24,26 +24,25 @@
   --r-sm: 10px;
   --r-lg: 18px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #eef2ec;
-    --paper: #11181a;
-    --card: #1b2427;
-    --moss: #8ed4a9;
-    --moss-soft: #24392f;
-    --rust: #ff957b;
-    --line: #303c40;
-    --muted: #a0adab;
-    --fill: rgba(238, 242, 236, 0.07);
-    --fill-strong: rgba(238, 242, 236, 0.13);
-    --rust-soft: rgba(255, 149, 123, 0.12);
-    --on-rust: #11181a;
-    --field: #141c1e;
-    --placeholder: #83918f;
-    --raised: #3a484d;
-    --seam: rgba(17, 24, 26, 0.3);
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%23eef2ec' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 5.5 3.5-3.5 3.5 3.5m0 5-3.5 3.5-3.5-3.5'/%3E%3C/svg%3E");
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #eef2ec;
+  --paper: #11181a;
+  --card: #1b2427;
+  --moss: #8ed4a9;
+  --moss-soft: #24392f;
+  --rust: #ff957b;
+  --line: #303c40;
+  --muted: #a0adab;
+  --fill: rgba(238, 242, 236, 0.07);
+  --fill-strong: rgba(238, 242, 236, 0.13);
+  --rust-soft: rgba(255, 149, 123, 0.12);
+  --on-rust: #11181a;
+  --field: #141c1e;
+  --placeholder: #83918f;
+  --raised: #3a484d;
+  --seam: rgba(17, 24, 26, 0.3);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%23eef2ec' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 5.5 3.5-3.5 3.5 3.5m0 5-3.5 3.5-3.5-3.5'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
