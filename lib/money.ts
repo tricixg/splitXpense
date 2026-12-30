@@ -1,0 +1,47 @@
+/**
+ * Amounts are integers in the currency's minor unit everywhere except in text fields.
+ */
+export const CURRENCIES = [
+  "SGD", "MYR", "USD", "EUR", "GBP", "AUD", "NZD", "CAD", "CHF", "CNY", "HKD", "IDR",
+  "INR", "JPY", "KRW", "PHP", "THB", "TWD", "VND",
+] as const;
+
+export const MAX_AMOUNT = 1_000_000_000_000;
+
+export function isCurrency(value: string): boolean {
+  return (CURRENCIES as readonly string[]).includes(value);
+}
+
+export function currencyDecimals(currency: string): number {
+  return (
+    new Intl.NumberFormat("en-SG", { style: "currency", currency }).resolvedOptions()
+      .maximumFractionDigits ?? 2
+  );
+}
+
+export function formatMoney(minor: number, currency: string): string {
+  return new Intl.NumberFormat("en-SG", { style: "currency", currency }).format(
+    minor / 10 ** currencyDecimals(currency)
+  );
+}
+
+/** Plain number for a text field, e.g. 1250 → "12.50". */
+export function toInput(minor: number, currency: string): string {
+  const decimals = currencyDecimals(currency);
+  return (minor / 10 ** decimals).toFixed(decimals);
+}
+
+/**
+ * Reads what a person typed ("1,250.5") as minor units, without floating point.
+ * Returns null for anything that isn't a clear, non-negative amount in this currency.
+ */
+export function parseAmount(text: string, currency: string): number | null {
+  const decimals = currencyDecimals(currency);
+  const trimmed = text.trim();
+  // Commas only as thousands separators, so "12,50" is rejected rather than read as 1250.
+  if (!/^(\d+|\d{1,3}(,\d{3})+)?(\.\d*)?$/.test(trimmed) || !/\d/.test(trimmed)) return null;
+  const [whole, fraction = ""] = trimmed.replace(/,/g, "").split(".");
+  if (fraction.length > decimals) return null;
+  const minor = Number(`${whole || "0"}${fraction.padEnd(decimals, "0")}`);
+  return Number.isSafeInteger(minor) && minor <= MAX_AMOUNT ? minor : null;
+}

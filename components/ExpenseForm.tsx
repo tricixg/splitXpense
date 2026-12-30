@@ -1,0 +1,189 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { saveExpense } from "@/app/actions";
+import { localToday } from "@/components/DateInput";
+import { CATEGORIES } from "@/lib/categories";
+import { formatMoney, parseAmount } from "@/lib/money";
+import { computeSplits, type SplitMode } from "@/lib/split";
+
+type Person = { user_id: string; name: string };
+export type ExpenseDraft = {
+  id: string;
+  description: string;
+  category: string;
+  amount: string;
+  paidBy: string;
+  mode: SplitMode;
+  date: string;
+  /** user id → text typed next to their name; only the people included. */
+  inputs: Record<string, string>;
+};
+
+const MODES: { id: SplitMode; label: string }[] = [
+  { id: "equal", label: "Equally" },
+  { id: "exact", label: "Amounts" },
+  { id: "percent", label: "%" },
+  { id: "shares", label: "Shares" },
+];
+
+export function ExpenseForm({
+  groupId, currency, people, viewerId, existing,
+}: {
+  groupId: string;
+  currency: string;
+  people: Person[];
+  viewerId: string;
+  existing?: ExpenseDraft;
+}) {
+  const [description, setDescription] = useState(existing?.description ?? "");
+  const [category, setCategory] = useState(existing?.category ?? "food");
+  const [amount, setAmount] = useState(existing?.amount ?? "");
+  const [paidBy, setPaidBy] = useState(existing?.paidBy ?? viewerId);
+  const [mode, setMode] = useState<SplitMode>(existing?.mode ?? "equal");
+  const [date, setDate] = useState(existing?.date ?? "");
+  const [included, setIncluded] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(people.map((p) => [p.user_id, existing ? p.user_id in existing.inputs : true]))
+  );
+  const [inputs, setInputs] = useState<Record<string, string>>(existing?.inputs ?? {});
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+  const newId = useRef<string | null>(null);
+
+  useEffect(() => setDate((current) => current || localToday()), []);
+
+  const total = parseAmount(amount, currency);
+  const chosen = people
+    .filter((p) => mode !== "equal" || included[p.user_id])
+    .map((p) => ({ user_id: p.user_id, input: inputs[p.user_id] ?? "" }));
+  const split = total ? computeSplits(total, mode, chosen, currency) : null;
+  const shareOf = (id: string) =>
+    split?.ok ? split.splits.find((s) => s.user_id === id)?.amount ?? 0 : null;
+
+  function changeMode(next: SplitMode) {
+    setMode(next);
+    // Each mode has its own units, so start again; one share each is the usual starting point.
+    setInputs(
+      next === "shares"
+        ? Object.fromEntries(people.filter((p) => included[p.user_id]).map((p) => [p.user_id, "1"]))
+        : {}
+    );
+  }
+
+  /** Running total under the list, so it's clear what is still missing. */
+  function progress(): string {
+    if (!total) return "Enter the amount first";
+    if (mode === "exact") {
+      const sum = chosen.reduce((a, p) => a + (parseAmount(p.input || "0", currency) ?? 0), 0);
+      const left = total - sum;
+      if (left === 0) return "Adds up";
+      return `${formatMoney(Math.abs(left), currency)} ${left > 0 ? "left to assign" : "too much"}`;
+    }
+    if (mode === "percent") {
+      const sum = chosen.reduce((a, p) => a + (Number(p.input) || 0), 0);
+      return `${Number(sum.toFixed(4))}% of 100%`;
+    }
+    return split && !split.ok ? split.error : "";
+  }
+
+  function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    if (!total) return setError("Enter an amount");
+    if (split && !split.ok) return setError(split.error);
+    setError("");
+    startTransition(async () => {
+      try {
+        const result = await saveExpense({
+          groupId,
+          // The same id on every retry, so a flaky connection can't add the expense twice.
+          id: existing?.id ?? (newId.current ??= crypto.randomUUID()),
+          isNew: !existing,
+          description, category, amount, paidBy, mode, date,
+          people: chosen,
+        });
+        if (result?.error) setError(result.error);
+      } catch (e) {
+        unstable_rethrow(e);
+        setError("Could not reach the server. Check your connection and try again.");
+      }
+    });
+  }
+
+  return (
+    <form className="card form" onSubmit={onSubmit}>
+      <label>
+        What was it for?
+        <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={120}
+          placeholder="Dinner at Lau Pa Sat" required autoFocus={!existing} />
+      </label>
+      <div className="row2">
+        <label>
+          Amount ({currency})
+          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal"
+            placeholder="0.00" autoComplete="off" required className="amount" />
+        </label>
+        <label>
+          Date
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        </label>
+      </div>
+      <div className="row2">
+        <label>
+          Paid by
+          <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+            {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+          </select>
+        </label>
+        <label>
+          Category
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <fieldset>
+        <legend>Split</legend>
+        <div className="seg">
+          {MODES.map((m) => (
+            <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => changeMode(m.id)}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <ul className="list split">
+          {people.map((p) => {
+            const share = shareOf(p.user_id);
+            return (
+              <li key={p.user_id}>
+                <label className="person">
+                  {mode === "equal" && (
+                    <input type="checkbox" checked={included[p.user_id]}
+                      onChange={(e) => setIncluded({ ...included, [p.user_id]: e.target.checked })} />
+                  )}
+                  <span className="grow">{p.name}</span>
+                  {mode !== "exact" && (
+                    <span className="muted num">{share === null ? "–" : formatMoney(share, currency)}</span>
+                  )}
+                  {mode !== "equal" && (
+                    <input className="share" inputMode="decimal" value={inputs[p.user_id] ?? ""}
+                      placeholder="0" autoComplete="off"
+                      onChange={(e) => setInputs({ ...inputs, [p.user_id]: e.target.value })} />
+                  )}
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="muted" role="status">{progress()}</p>
+      </fieldset>
+
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="submit" className="btn block" disabled={pending}>
+        {pending ? "Saving…" : existing ? "Save changes" : "Add expense"}
+      </button>
+    </form>
+  );
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "splitpense",
+  "db": { "major_version": 17 },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": ["http://localhost:3000/**"],
+    "enable_signup": true,
+    "minimum_password_length": 8,
+    "rate_limit": { "email_sent": 1000 },
+    "email": {
+      "enabled": true,
+      "enable_signup": true,
+      "enable_confirmations": true,
+      "max_frequency": "1s",
+      "template": {
+        "magic_link": {
+          "subject": "Your SplitPense sign-in link",
+          "content_path": "./supabase/templates/magic_link.html"
+        },
+        "confirmation": {
+          "subject": "Confirm your SplitPense account",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "recovery": {
+          "subject": "Reset your SplitPense password",
+          "content_path": "./supabase/templates/recovery.html"
+        }
+      }
+    }
+  }
+}

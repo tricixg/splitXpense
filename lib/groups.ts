@@ -1,0 +1,38 @@
+import "server-only";
+import { notFound } from "next/navigation";
+import { requireProfile } from "@/lib/session";
+
+export type Member = {
+  user_id: string;
+  display_name: string;
+  role: "owner" | "member";
+  active: boolean;
+  net: number;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (value: unknown): value is string =>
+  typeof value === "string" && UUID.test(value);
+
+/** Loads a group the signed-in user belongs to, or shows "not found". */
+export async function loadGroup(id: string, path = "") {
+  if (!isUuid(id)) notFound();
+  const session = await requireProfile(`/groups/${id}${path}`);
+  const [group, balances] = await Promise.all([
+    session.supabase.from("groups").select("id, name, emoji, currency, join_code").eq("id", id).maybeSingle(),
+    session.supabase.rpc("group_balances", { p_group: id }),
+  ]);
+  if (group.error) throw new Error(group.error.message);
+  if (balances.error) throw new Error(balances.error.message);
+  if (!group.data) notFound();
+  const members = balances.data as Member[];
+  const me = members.find((m) => m.user_id === session.userId);
+  if (!me) notFound();
+  return { ...session, group: group.data, members, me };
+}
+
+/** "You" for the viewer, otherwise the member's name. */
+export function nameOf(members: Member[], viewerId: string) {
+  const names = new Map(members.map((m) => [m.user_id, m.display_name]));
+  return (id: string) => (id === viewerId ? "You" : (names.get(id) ?? "Someone"));
+}

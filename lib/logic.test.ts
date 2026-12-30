@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { formatJoinCode, parseJoinCode } from "@/lib/join-code";
+import { formatMoney, parseAmount, toInput } from "@/lib/money";
+import { suggestTransfers } from "@/lib/settle";
+import { allocate, computeSplits } from "@/lib/split";
+
+const people = (...inputs: string[]) => inputs.map((input, i) => ({ user_id: `u${i}`, input }));
+const amounts = (r: ReturnType<typeof computeSplits>) =>
+  r.ok ? r.splits.map((s) => s.amount) : r.error;
+
+describe("money", () => {
+  it.each([
+    ["12.50", 1250], ["12.5", 1250], ["12", 1200], [".5", 50], ["1,250.05", 125005],
+    ["0.29", 29], ["1.15", 115], [" 7. ", 700],
+  ])("parses %s", (text, minor) => expect(parseAmount(text, "SGD")).toBe(minor));
+
+  it.each(["", ".", "-5", "1.234", "12,50", "abc", "1e3", "99999999999999"])(
+    "rejects %j", (text) => expect(parseAmount(text, "SGD")).toBeNull()
+  );
+
+  it("handles currencies without cents", () => {
+    expect(parseAmount("1500", "JPY")).toBe(1500);
+    expect(parseAmount("15.5", "JPY")).toBeNull();
+    expect(toInput(1500, "JPY")).toBe("1500");
+    expect(formatMoney(1500, "JPY")).toContain("1,500");
+  });
+
+  it("round-trips through a text field", () => {
+    for (const minor of [1, 29, 115, 100000, 999999999]) {
+      expect(parseAmount(toInput(minor, "SGD"), "SGD")).toBe(minor);
+    }
+  });
+});
+
+describe("splitting", () => {
+  it("never loses or invents a cent", () => {
+    for (let total = 1; total < 200; total++) {
+      for (const weights of [[1, 1, 1], [1, 2, 4], [33.3, 33.3, 33.4], [0.5, 7, 1, 1, 1, 1, 1]]) {
+        const parts = allocate(total, weights);
+        expect(parts.reduce((a, b) => a + b, 0)).toBe(total);
+        expect(Math.min(...parts)).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it("stays exact for the largest amount", () => {
+    expect(allocate(1_000_000_000_000, [1, 1, 1])).toEqual([333333333334, 333333333333, 333333333333]);
+  });
+
+  it("splits equally", () => {
+    expect(amounts(computeSplits(1000, "equal", people("", "", ""), "SGD"))).toEqual([334, 333, 333]);
+  });
+
+  it("checks exact amounts against the total and skips blanks", () => {
+    expect(amounts(computeSplits(1000, "exact", people("7.50", "2.50", ""), "SGD"))).toEqual([750, 250]);
+    expect(amounts(computeSplits(1000, "exact", people("7.50", "2"), "SGD"))).toMatch(/add up/);
+  });
+
+  it("requires percentages to total 100", () => {
+    expect(amounts(computeSplits(1000, "percent", people("33.3", "33.3", "33.4"), "SGD"))).toEqual([333, 333, 334]);
+    expect(amounts(computeSplits(1000, "percent", people("50", "49"), "SGD"))).toMatch(/100/);
+  });
+
+  it("splits by shares", () => {
+    expect(amounts(computeSplits(900, "shares", people("2", "1", "0"), "SGD"))).toEqual([600, 300]);
+    expect(amounts(computeSplits(900, "shares", people("0", ""), "SGD"))).toMatch(/at least one/);
+    expect(amounts(computeSplits(900, "shares", people("x"), "SGD"))).toMatch(/Check/);
+  });
+
+  it("needs someone to split with", () => {
+    expect(amounts(computeSplits(900, "equal", [], "SGD"))).toMatch(/at least one/);
+  });
+});
+
+describe("settling up", () => {
+  const settle = (nets: number[]) => {
+    const balances = nets.map((net, i) => ({ user_id: `u${i}`, net }));
+    const transfers = suggestTransfers(balances);
+    const after = new Map(balances.map((b) => [b.user_id, b.net]));
+    for (const t of transfers) {
+      after.set(t.from, after.get(t.from)! + t.amount);
+      after.set(t.to, after.get(t.to)! - t.amount);
+    }
+    return { transfers, after: [...after.values()] };
+  };
+
+  it.each([[[0, 0]], [[500, -500]], [[700, -300, -400]], [[100, 200, -150, -150]], [[1, 1, 1, -3]]])(
+    "clears %j in at most n-1 payments", (nets) => {
+      const { transfers, after } = settle(nets);
+      expect(after.every((n) => n === 0)).toBe(true);
+      expect(transfers.length).toBeLessThan(nets.length);
+    }
+  );
+});
+
+describe("join codes", () => {
+  it.each([
+    "ABCD2345", "abcd 2345", "abcd-2345", " ABCD2345 ",
+    "https://splitpense.app/join/ABCD2345", "Join us! https://x.app/join/abcd2345?utm=1",
+  ])("reads %j", (text) => expect(parseJoinCode(text)).toBe("ABCD2345"));
+
+  it.each(["", "ABC", "ABCD234O", "https://x.app/join/", "ABCD23456"])(
+    "rejects %j", (text) => expect(parseJoinCode(text)).toBeNull()
+  );
+
+  it("formats for reading", () => expect(formatJoinCode("ABCD2345")).toBe("ABCD 2345"));
+});
