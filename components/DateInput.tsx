@@ -10,10 +10,10 @@ export function localToday(): string {
 }
 
 /** Date field that starts on today's date. */
-export function DateInput({ name }: { name: string }) {
+export function DateInput({ name, form }: { name: string; form?: string }) {
   const [value, setValue] = useState("");
   useEffect(() => setValue((current) => current || localToday()), []);
   return (
-    <input type="date" name={name} value={value} required onChange={(e) => setValue(e.target.value)} />
+    <input type="date" name={name} form={form} value={value} required onChange={(e) => setValue(e.target.value)} />
   );
 }

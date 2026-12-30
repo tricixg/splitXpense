@@ -57,6 +57,23 @@ export function parseRate(text: string): string | null {
   return Number(normal) > 0 ? normal : null;
 }
 
+/** A rate as plain digits, for a text field: 0.0091, never 9.1e-3. */
+export function rateText(rate: number): string {
+  return Number(rate.toPrecision(12)).toFixed(10).replace(/\.?0+$/, "");
+}
+
+/**
+ * What an amount is worth in another currency, rounded to the nearest minor unit, without floating
+ * point. `rate` comes from parseRate. Returns null when the result is zero or too large.
+ */
+export function convertAmount(minor: number, from: string, to: string, rate: string): number | null {
+  const [whole, fraction = ""] = rate.split(".");
+  const top = BigInt(minor) * BigInt(whole + fraction) * BigInt(10 ** currencyDecimals(to));
+  const bottom = BigInt(10) ** BigInt(fraction.length + currencyDecimals(from));
+  const result = Number((top * BigInt(2) + bottom) / (bottom * BigInt(2)));
+  return result > 0 && result <= MAX_AMOUNT ? result : null;
+}
+
 /** Balances per currency, base currency first, then alphabetical; zeros left out. */
 export function balanceList(nets: Record<string, number>, base: string): [string, number][] {
   return Object.entries(nets)

@@ -7,7 +7,7 @@ import { GROUP_EMOJIS, isCategory } from "@/lib/categories";
 import { PASSWORD_MISMATCH, SERVER_ERROR } from "@/lib/errors";
 import { isUuid } from "@/lib/groups";
 import { parseJoinCode } from "@/lib/join-code";
-import { currencyDecimals, isCurrency, parseAmount, parseRate } from "@/lib/money";
+import { convertAmount, currencyDecimals, isCurrency, parseAmount, parseRate } from "@/lib/money";
 import { photoType } from "@/lib/photo-type";
 import { openItems, parseReceipt, splitReceipt, type ReceiptDraft } from "@/lib/receipt";
 import { fetchReceipt } from "@/lib/receipts";
@@ -394,6 +394,47 @@ export async function recordPayment(form: FormData): Promise<ActionResult> {
     p_amount: amount,
     p_currency: currency,
     p_paid_on: text(form, "date"),
+  });
+  if (result.error) return { error: result.error };
+  redirect(`/groups/${group}`);
+}
+
+/** One ticked line on the settle up page. With `payIn`, it was paid in that currency at `rate`. */
+export type PaymentDraft = {
+  id: string; from: string; to: string; currency: string; amount: string; payIn?: string; rate?: string;
+};
+
+/** Saves every ticked payment, or none of them. */
+export async function recordPayments(form: FormData): Promise<ActionResult> {
+  const group = text(form, "group");
+  if (!isDate(text(form, "date"))) return { error: "Choose a date" };
+  let drafts: PaymentDraft[];
+  try {
+    drafts = JSON.parse(text(form, "payments"));
+  } catch {
+    return { error: SERVER_ERROR };
+  }
+  if (!Array.isArray(drafts) || drafts.length === 0) return { error: "Tick at least one payment" };
+
+  const payments = [];
+  for (const draft of drafts) {
+    const { id, from, to } = draft ?? {};
+    const currency = String(draft?.currency);
+    if (![id, from, to].every(isUuid) || !isCurrency(currency)) return { error: SERVER_ERROR };
+    const amount = parseAmount(String(draft.amount), currency);
+    if (!amount) return { error: `Check the ${currency} amount` };
+    let paid = {};
+    if (draft.payIn && draft.payIn !== currency) {
+      if (!isCurrency(draft.payIn)) return { error: "Choose a currency" };
+      const rate = parseRate(String(draft.rate ?? ""));
+      const paidAmount = rate && convertAmount(amount, currency, draft.payIn, rate);
+      if (!paidAmount) return { error: `Check the ${currency} rate` };
+      paid = { paid_amount: paidAmount, paid_currency: draft.payIn, paid_rate: rate };
+    }
+    payments.push({ id, from, to, amount, currency, ...paid });
+  }
+  const result = await call("record_settlements", {
+    p_group: group, p_payments: payments, p_paid_on: text(form, "date"),
   });
   if (result.error) return { error: result.error };
   redirect(`/groups/${group}`);

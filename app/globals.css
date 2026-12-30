@@ -276,6 +276,26 @@ details[open] summary .num::after { content: "▴"; }
 .each { font-size: 20px; }
 .mine .stepper.field { min-width: 136px; margin: 0; }
 
+/* Settle up */
+.seg.wrap { flex-wrap: wrap; }
+.seg.wrap button { padding: 4px 10px; }
+.debt { padding: 8px 0; }
+.settle .card:has(.debt) { padding-block: 12px 8px; }
+.settle .card:has(.debt) h2 { margin: 0; }
+.debt > div { display: flex; align-items: center; gap: 12px; min-height: 46px; }
+.debt label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 44px; font-size: 16px; cursor: pointer; }
+.debt label input { flex: none; }
+.debt .share { flex: none; width: 128px; margin: 0; text-align: right; }
+.swap { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--fill); color: var(--muted); font-size: 14px; }
+.debt[data-on="true"] .swap { background: var(--moss-soft); color: var(--ink); }
+.swap strong { white-space: nowrap; }
+.rate { display: flex; align-items: center; gap: 10px; font-size: 15px; white-space: nowrap; }
+.rate input:not([type="checkbox"]) { flex: 1; margin: 0; text-align: right; }
+.simulated { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.simulated strong { font-size: 22px; white-space: nowrap; }
+.settle .head .link { padding: 0; min-height: 44px; }
+.sharebar .form .error { max-width: 180px; }
+
 /* Accommodation */
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .stepper.field { justify-content: space-between; margin-top: 6px; min-height: 46px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--field); }

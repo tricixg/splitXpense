@@ -13,6 +13,10 @@ type Props = {
   busy?: string;
   /** Extra values to send. */
   values?: Record<string, string>;
+  /** More values, worked out when the form is sent. */
+  extra?: () => Record<string, string>;
+  /** For fields outside the form, which name it in their `form`. */
+  id?: string;
   /** Asks this first; for anything that can't be undone. */
   confirm?: string;
   buttonClass?: string;
@@ -24,7 +28,7 @@ type Props = {
 
 /** A form for a server action: keeps what was typed on errors and says what happened. */
 export function ActionForm({
-  action, submit, busy = "Saving…", values, confirm, buttonClass = "btn", className = "form",
+  action, submit, busy = "Saving…", values, extra, id: formId, confirm, buttonClass = "btn", className = "form",
   withId, children,
 }: Props) {
   const ready = useReady();
@@ -46,7 +50,7 @@ export function ActionForm({
     event.preventDefault();
     if (pending || (confirm && !window.confirm(confirm))) return;
     const form = new FormData(event.currentTarget);
-    for (const [key, value] of Object.entries(values ?? {})) form.set(key, value);
+    for (const [key, value] of Object.entries({ ...values, ...extra?.() })) form.set(key, value);
     if (withId) form.set("id", (id.current ??= crypto.randomUUID()));
     setResult({});
     clearRejected(event.currentTarget);
@@ -62,7 +66,7 @@ export function ActionForm({
   }
 
   return (
-    <form ref={formRef} method="post" data-ready={ready} className={className} onSubmit={onSubmit}>
+    <form ref={formRef} id={formId} method="post" data-ready={ready} className={className} onSubmit={onSubmit}>
       {children}
       {result.error && <p className="error" role="alert">{result.error}</p>}
       {result.done && <p className="done" role="status">{result.done}</p>}

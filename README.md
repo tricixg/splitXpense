@@ -14,8 +14,10 @@ Share expenses with friends and see who owes whom.
 - Scan a receipt and let everyone claim what they had, or a share of an item. Service charge, GST,
   discounts and rounding follow in proportion. Works in a group, or on its own with a code or link
 - Suggested payments to settle up, and a record of payments made
-- A base currency per group; expenses and payments can be in any currency, and balances in other
-  currencies can be converted to the base one at a rate you enter when settling up
+- “Record payment” starts with everything you owe, or are owed, filled in per person and currency.
+  Tick what was paid, or see what it all comes to in one currency at a rate you enter, and pay that
+- A base currency per group; expenses and payments can be in any currency, and a whole group's balances
+  in other currencies can be converted to the base one
 
 **Stack:** Next.js 16 (App Router), React 19, TypeScript, Supabase (Postgres + Auth), Vercel, Vitest.
 
@@ -61,6 +63,8 @@ When updating, run new migrations before deploying the code that uses them.
 - Balances are kept per currency, and each currency's balances add up to zero. Converting a
   currency moves everyone's balance in it into the base currency at one rate, rounded the same way
   so the result still adds up to zero. A conversion can be undone like a payment.
+- A payment made in another currency clears the original debt (`amount`, `currency`) and notes what was
+  handed over (`paid_amount`, `paid_currency`, `paid_rate`), so nobody else's balance changes.
 - An open group page looks for changes every 10 seconds. Expense forms look for new members just as
   often and point them out, but leave them out of the split until they are added (`lib/use-people.ts`).
 - Browsers can read only their own groups (row level security) and cannot write to tables. Every

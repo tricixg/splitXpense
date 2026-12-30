@@ -139,4 +139,27 @@ describe("currencies", () => {
       { from: "a", to: "b", amount: 50, currency: "USD" },
     ]);
   });
+  it("converts amounts between currencies with different decimals, rounding to the nearest unit", async () => {
+    const { convertAmount } = await import("@/lib/money");
+    expect(convertAmount(12000, "JPY", "SGD", "0.0091")).toBe(10920);
+    expect(convertAmount(10920, "SGD", "JPY", "109.89")).toBe(12000);
+    expect(convertAmount(333, "JPY", "SGD", "0.0091")).toBe(303);
+    expect(convertAmount(1, "USD", "SGD", "1.5")).toBe(2);
+    expect(convertAmount(1, "IDR", "SGD", "0.000082")).toBeNull();
+    expect(convertAmount(1_000_000_000_000, "USD", "SGD", "1.35")).toBeNull();
+  });
+
+  it("remembers the newest rate for each pair, and turns it around", async () => {
+    const { lastRates } = await import("@/lib/settle");
+    expect(lastRates([
+      { from: "JPY", to: "SGD", rate: 0.009, date: "2026-12-01" },
+      { from: "JPY", to: "SGD", rate: 0.0091, date: "2026-12-20" },
+      { from: "IDR", to: "SGD", rate: 0.0000001, date: "2026-12-20" },
+    ])).toEqual({
+      "JPY>SGD": { rate: "0.0091", date: "2026-12-20" },
+      "SGD>JPY": { rate: "109.89", date: "2026-12-20" },
+      "IDR>SGD": { rate: "0.0000001", date: "2026-12-20" },
+      "SGD>IDR": { rate: "10000000", date: "2026-12-20" },
+    });
+  });
 });
