@@ -1,5 +1,5 @@
 /* Same palette and type as sgfinanceplanner, so the two apps look related. */
-/* Light is "Moss". Dark, further down, is "Midnight", turned on in Account. */
+/* Light is "Moss". Dark, further down, is "Midnight", turned on in the top bar. */
 :root {
   color-scheme: light;
   --ink: #11201a;
@@ -69,6 +69,15 @@ h2 { font-size: 17px; }
   display: flex; align-items: center; justify-content: space-between;
 }
 .topbar a { text-decoration: none; padding: 10px 0; }
+.topbar nav { display: flex; align-items: center; gap: 14px; }
+.theme-toggle { min-height: 44px; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.theme-toggle .track { position: relative; display: flex; gap: 4px; padding: 3px; border-radius: 99px; background: var(--fill-strong); }
+.theme-toggle svg { position: relative; width: 24px; height: 24px; padding: 4px; }
+.theme-toggle .knob {
+  position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--raised); box-shadow: 0 1px 3px rgba(17, 32, 26, 0.25); transition: translate 0.2s ease-out;
+}
+.theme-toggle[aria-checked="true"] .knob { translate: 28px 0; }
 .brand { font: 700 20px/1.2 var(--font-display); color: var(--ink); }
 .brand.big { font-size: 36px; text-align: center; }
 .logo { display: block; width: auto; max-width: 100%; height: 27px; }
