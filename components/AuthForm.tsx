@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { OFFLINE_ERROR } from "@/lib/errors";
+import { clearRejected, rejectField } from "@/lib/reject";
 import { createClient } from "@/lib/supabase/client";
 import { useReady } from "@/lib/use-ready";
 
@@ -12,6 +14,16 @@ const SENT_TEXT: Record<Sent, string> = {
   link: "We sent a sign-in link to",
   confirm: "To finish creating your account, open the link we sent to",
   reset: "If there is an account, we sent a password reset link to",
+};
+
+/** The fields to mark for each error. Others, like a lost connection, are not about what was typed. */
+const REJECTED: Record<string, string> = {
+  invalid_credentials: "[name=email], [name=password]",
+  otp_disabled: "[name=email]",
+  email_not_confirmed: "[name=email]",
+  email_address_invalid: "[name=email]",
+  user_already_exists: "[name=email]",
+  weak_password: "[name=password]",
 };
 
 /** Supabase's messages, reworded where they would confuse people. */
@@ -44,23 +56,36 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
   const ready = useReady();
   const [busy, setBusy] = useState(false);
 
+  const form = useRef<HTMLFormElement>(null);
+  const reject = (fields: string) => form.current?.querySelectorAll(fields).forEach(rejectField);
+
+  /** For a new attempt, or another way to sign in. */
+  function clearError() {
+    setError("");
+    clearRejected(form.current);
+  }
+
   const callback = (path: string) =>
     `${window.location.origin}/auth/callback?next=${encodeURIComponent(path)}`;
 
   async function run(work: () => Promise<{ error?: { code?: string; message: string } | null; sent?: Sent }>) {
     if (busy) return;
     setBusy(true);
-    setError("");
+    clearError();
     try {
       const result = await work();
-      if (result.error) setError(explain(result.error));
+      if (result.error) {
+        setError(explain(result.error));
+        const fields = REJECTED[result.error.code ?? ""];
+        if (fields) reject(fields);
+      }
       else if (result.sent) setSent(result.sent);
       else {
         window.location.assign(next);
         return; // stay busy until the page changes
       }
     } catch {
-      setError("Could not reach the server. Check your connection and try again.");
+      setError(OFFLINE_ERROR);
     }
     setBusy(false);
   }
@@ -92,7 +117,10 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
   }
 
   function forgotPassword() {
-    if (!email.trim()) return setError("Enter your email first, then choose “Forgot password?”");
+    if (!email.trim()) {
+      setError("Enter your email first, then choose “Forgot password?”");
+      return reject("[name=email]");
+    }
     void run(async () => {
       const { error } = await createClient().auth.resetPasswordForEmail(email.trim(), {
         redirectTo: callback("/account?reset=1"),
@@ -103,7 +131,7 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
 
   if (sent) {
     return (
-      <div className="card form" role="status">
+      <div className="card form enter" role="status">
         <h2>Check your email 📬</h2>
         <p>{SENT_TEXT[sent]} <strong>{email.trim()}</strong>.</p>
         <p className="muted">
@@ -116,10 +144,10 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
   }
 
   return (
-    <form method="post" data-ready={ready} className="card form" onSubmit={onSubmit}>
+    <form ref={form} method="post" data-ready={ready} className="card form" onSubmit={onSubmit}>
       <div className="seg">
         {(["signin", "signup"] as const).map((t) => (
-          <button key={t} type="button" aria-pressed={tab === t} onClick={() => { setTab(t); setError(""); }}>
+          <button key={t} type="button" aria-pressed={tab === t} onClick={() => { setTab(t); clearError(); }}>
             {t === "signin" ? "Sign in" : "Create account"}
           </button>
         ))}
@@ -133,13 +161,13 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
       )}
       <label>
         Email
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+        <input type="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)}
           autoComplete="email" placeholder="you@example.com" required />
       </label>
       {method === "password" && (
         <label>
           Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+          <input type="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)}
             autoComplete={tab === "signup" ? "new-password" : "current-password"}
             minLength={tab === "signup" ? 8 : undefined} required />
           {tab === "signup" && <small className="muted">At least 8 characters</small>}
@@ -154,7 +182,7 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
       <div className="links">
         <button type="button" className="link" onClick={() => {
           setMethod(method === "link" ? "password" : "link");
-          setError("");
+          clearError();
         }}>
           {method === "link" ? "Use a password instead" : "Use a magic link instead"}
         </button>

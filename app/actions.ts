@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { safeRelativeRedirectPath } from "@/lib/auth/safe-redirect";
 import { GROUP_EMOJIS, isCategory } from "@/lib/categories";
+import { SERVER_ERROR } from "@/lib/errors";
 import { isUuid } from "@/lib/groups";
 import { parseJoinCode } from "@/lib/join-code";
 import { currencyDecimals, isCurrency, parseAmount, parseRate } from "@/lib/money";
@@ -32,7 +33,7 @@ async function call<T = unknown>(name: string, args: Record<string, unknown>) {
   if (!error) return { data: data as T };
   if (error.code === "P0001") return { error: error.message };
   console.error(`[actions] ${name} failed`, error.code, error.message);
-  return { error: "Something went wrong. Please try again." };
+  return { error: SERVER_ERROR };
 }
 
 async function groupCurrency(groupId: string): Promise<string | null> {

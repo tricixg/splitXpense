@@ -7,7 +7,9 @@ import { CategorySelect } from "@/components/CategorySelect";
 import { localToday } from "@/components/DateInput";
 import type { Basics, SwitchCategory } from "@/components/NewExpense";
 import { ACCOMMODATION } from "@/lib/categories";
+import { OFFLINE_ERROR, SERVER_ERROR } from "@/lib/errors";
 import { CURRENCIES, formatMoney, parseAmount } from "@/lib/money";
+import { clearRejected, rejectField, shake } from "@/lib/reject";
 import { computeSplits, type SplitMode } from "@/lib/split";
 import { useReady } from "@/lib/use-ready";
 
@@ -62,6 +64,13 @@ export function ExpenseForm({
   const ready = useReady();
   const [pending, startTransition] = useTransition();
   const newId = useRef<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const [refused, setRefused] = useState<{ error: string }>();
+
+  // A new object for every answer, so the same error twice shakes twice.
+  useEffect(() => {
+    if (refused && refused.error !== SERVER_ERROR) shake(form.current?.querySelector(".error"));
+  }, [refused]);
 
   useEffect(() => setDate((current) => current || localToday()), []);
 
@@ -107,8 +116,15 @@ export function ExpenseForm({
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (pending) return;
-    if (!total) return setError("Enter an amount");
-    if (split && !split.ok) return setError(split.error);
+    clearRejected(form.current);
+    if (!total) {
+      setError("Enter an amount");
+      return rejectField(form.current?.querySelector(".amount"));
+    }
+    if (split && !split.ok) {
+      setError(split.error);
+      return shake(form.current?.querySelector(".split"));
+    }
     setError("");
     startTransition(async () => {
       try {
@@ -120,16 +136,19 @@ export function ExpenseForm({
           description, category, amount, currency, paidBy, mode, date,
           people: chosen,
         });
-        if (result?.error) setError(result.error);
+        if (result?.error) {
+          setError(result.error);
+          setRefused({ error: result.error });
+        }
       } catch (e) {
         unstable_rethrow(e);
-        setError("Could not reach the server. Check your connection and try again.");
+        setError(OFFLINE_ERROR);
       }
     });
   }
 
   return (
-    <form method="post" data-ready={ready} className="card form" onSubmit={onSubmit}>
+    <form ref={form} method="post" data-ready={ready} className="card form" onSubmit={onSubmit}>
       <label>
         What was it for?
         <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={120}
