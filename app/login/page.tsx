@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
 import { LegalLinks } from "@/components/LegalLinks";
@@ -26,8 +27,10 @@ export default async function LoginPage({
       )}
       <AuthForm
         next={next}
+        initialTab={params.signup ? "signup" : "signin"}
         initialError={params.error ? "That link has expired or was already used. Ask for a new one." : ""}
       />
+      <p className="center"><Link href="/features">See what SplitXpense can do</Link></p>
       <LegalLinks />
     </main>
   );
