@@ -64,3 +64,20 @@ export function balanceList(nets: Record<string, number>, base: string): [string
     .filter(([, net]) => net !== 0)
     .sort(([a], [b]) => (a === base ? -1 : b === base ? 1 : a.localeCompare(b)));
 }
+
+/**
+ * What someone is owed and what they owe over several groups, per currency. The two sides are kept
+ * apart: being owed by one group doesn't pay for what is owed to another.
+ */
+export function totalBalances(groups: { nets: Record<string, number> }[]) {
+  const owed: Record<string, number> = {};
+  const owing: Record<string, number> = {};
+  for (const { nets } of groups) {
+    for (const [currency, value] of Object.entries(nets)) {
+      const net = Number(value);
+      const side = net > 0 ? owed : owing;
+      if (net !== 0) side[currency] = (side[currency] ?? 0) + Math.abs(net);
+    }
+  }
+  return { owed, owing };
+}

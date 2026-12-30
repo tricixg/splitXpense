@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatJoinCode, parseJoinCode } from "@/lib/join-code";
-import { formatMoney, parseAmount, toInput } from "@/lib/money";
+import { formatMoney, parseAmount, toInput, totalBalances } from "@/lib/money";
 import { suggestTransfers } from "@/lib/settle";
 import { allocate, computeSplits } from "@/lib/split";
 
@@ -23,6 +23,12 @@ describe("money", () => {
     expect(parseAmount("15.5", "JPY")).toBeNull();
     expect(toInput(1500, "JPY")).toBe("1500");
     expect(formatMoney(1500, "JPY")).toContain("1,500");
+  });
+
+  it("adds up balances per currency without netting groups against each other", () => {
+    expect(totalBalances([
+      { nets: { SGD: 1200, JPY: -500 } }, { nets: { SGD: -300 } }, { nets: { SGD: 50, USD: 0 } }, { nets: {} },
+    ])).toEqual({ owed: { SGD: 1250 }, owing: { JPY: 500, SGD: 300 } });
   });
 
   it("round-trips through a text field", () => {

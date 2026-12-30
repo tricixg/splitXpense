@@ -3,25 +3,19 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { deleteConversion, deletePayment } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { ExpenseRow, EXPENSE_COLUMNS } from "@/components/ExpenseRow";
 import { InviteCard } from "@/components/InviteCard";
 import { Net } from "@/components/Net";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
-import { ACCOMMODATION, categoryEmoji } from "@/lib/categories";
+import { formatDay } from "@/lib/dates";
 import { isSettled, loadGroup, nameOf } from "@/lib/groups";
 import { balanceList, formatMoney } from "@/lib/money";
-import { linkedReceipt } from "@/lib/receipts";
 import { transfersByCurrency } from "@/lib/settle";
-import { nightCount } from "@/lib/stay";
-import { stayNights } from "@/lib/stays";
 
 export const metadata: Metadata = { title: "Group" };
 
 const PAGE = 30;
 const MAX = 990; // Supabase returns at most 1,000 rows per request.
-
-const day = (date: string) =>
-  new Intl.DateTimeFormat("en-SG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
-    .format(new Date(date));
 
 export default async function GroupPage({
   params, searchParams,
@@ -36,7 +30,7 @@ export default async function GroupPage({
   // The newest `show` of each kind always contain the newest `show` overall.
   const [expenses, payments, conversions, receipts] = await Promise.all([
     supabase.from("expenses")
-      .select("id, description, category, amount, currency, paid_by, spent_on, created_at, expense_splits(user_id, amount), receipts(id), stays(nights)")
+      .select(EXPENSE_COLUMNS)
       .eq("group_id", id)
       .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .limit(show + 1),
@@ -82,6 +76,7 @@ export default async function GroupPage({
   return (
     <>
       <RefreshOnFocus />
+      <Link href="/groups" className="back">← Groups</Link>
       <div className="head">
         <h1><span aria-hidden>{group.emoji}</span> {group.name}</h1>
         <Link href={`/groups/${id}/settings`} className="btn ghost">Settings</Link>
@@ -107,7 +102,7 @@ export default async function GroupPage({
                   <span className="avatar" aria-hidden>🧾</span>
                   <span className="grow">
                     <strong>{r.title}</strong>
-                    <small>{day(r.spent_on)} · {name(r.paid_by)} paid · not in the balances yet</small>
+                    <small>{formatDay(r.spent_on)} · {name(r.paid_by)} paid · not in the balances yet</small>
                   </span>
                 </Link>
               </li>
@@ -155,7 +150,7 @@ export default async function GroupPage({
                   <span className="avatar" aria-hidden>💱</span>
                   <span className="grow">
                     {item.from_currency} balances converted to {item.to_currency}
-                    <small>{day(item.date)} · 1 {item.from_currency} = {rate(item.rate)} {item.to_currency}</small>
+                    <small>{formatDay(item.date)} · 1 {item.from_currency} = {rate(item.rate)} {item.to_currency}</small>
                   </span>
                   <ActionForm action={deleteConversion} submit="Undo" busy="…" className="" buttonClass="btn ghost sm"
                     confirm={`Undo this conversion? Balances go back to ${item.from_currency}.`}
@@ -169,7 +164,7 @@ export default async function GroupPage({
                   <span className="avatar" aria-hidden>💸</span>
                   <span className="grow">
                     {name(item.from_user)} paid {item.to_user === userId ? "you" : name(item.to_user)}
-                    <small>{day(item.date)}</small>
+                    <small>{formatDay(item.date)}</small>
                   </span>
                   <span className="num">{formatMoney(item.amount, item.currency)}</span>
                   <ActionForm action={deletePayment} submit="Undo" busy="…" className="" buttonClass="btn ghost sm"
@@ -178,24 +173,9 @@ export default async function GroupPage({
                 </li>
               );
             }
-            const share = item.expense_splits.find((s) => s.user_id === userId)?.amount ?? 0;
-            const effect = (item.paid_by === userId ? item.amount : 0) - share;
-            const receipt = linkedReceipt(item.receipts);
-            const nights = stayNights(item.stays);
-            const money = (minor: number) => formatMoney(minor, item.currency);
             return (
               <li key={item.id}>
-                <Link href={receipt ? `/receipts/${receipt}` : `/groups/${id}/${nights ? "stays" : "expenses"}/${item.id}`} className="item">
-                  <span className="avatar" aria-hidden>{nights ? ACCOMMODATION.emoji : categoryEmoji(item.category)}</span>
-                  <span className="grow">
-                    <strong>{item.description}</strong>
-                    <small>{day(item.date)}{nights && ` · ${nightCount(nights)}`} · {name(item.paid_by)} paid {money(item.amount)}</small>
-                  </span>
-                  <span className={`net ${effect > 0 ? "pos" : effect < 0 ? "neg" : "muted"}`}>
-                    <small>{effect > 0 ? "you lent" : effect < 0 ? "you borrowed" : "no change"}</small>
-                    {effect !== 0 && money(Math.abs(effect))}
-                  </span>
-                </Link>
+                <ExpenseRow expense={item} viewerId={userId} payer={name(item.paid_by)} />
               </li>
             );
           })}

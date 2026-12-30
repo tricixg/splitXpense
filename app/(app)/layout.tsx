@@ -7,7 +7,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="topbar">
         <div>
           <Link href="/" className="brand">SplitXpense</Link>
-          <Link href="/account" className="topbar-account">Account</Link>
+          <nav className="topbar-links" aria-label="Pages">
+            <Link href="/receipts/new">Split receipt</Link>
+            <Link href="/groups">Groups</Link>
+            <Link href="/account">Account</Link>
+          </nav>
         </div>
       </header>
       <main className="page">{children}</main>
