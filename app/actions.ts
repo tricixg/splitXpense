@@ -379,26 +379,6 @@ export async function deleteExpense(form: FormData): Promise<ActionResult> {
   redirect(`/groups/${group}`);
 }
 
-export async function recordPayment(form: FormData): Promise<ActionResult> {
-  const group = text(form, "group");
-  const currency = text(form, "currency");
-  if (!isCurrency(currency)) return { error: "Choose a currency" };
-  const amount = parseAmount(text(form, "amount"), currency);
-  if (!amount) return { error: "Enter an amount" };
-  if (!isDate(text(form, "date"))) return { error: "Choose a date" };
-  const result = await call("record_settlement", {
-    p_group: group,
-    p_id: text(form, "id"),
-    p_from: text(form, "from"),
-    p_to: text(form, "to"),
-    p_amount: amount,
-    p_currency: currency,
-    p_paid_on: text(form, "date"),
-  });
-  if (result.error) return { error: result.error };
-  redirect(`/groups/${group}`);
-}
-
 /** One ticked line on the settle up page. With `payIn`, it was paid in that currency at `rate`. */
 export type PaymentDraft = {
   id: string; from: string; to: string; currency: string; amount: string; payIn?: string; rate?: string;
