@@ -35,10 +35,12 @@ const HOW: { id: How; label: string; about: string; icon: string }[] = [
  * The one form for anything new: first how to add it and who it is with, then the rest.
  * The group is in the address, so its people come from the server; what was typed stays.
  */
-export function NewExpense({ groups, chosen, baseCurrency, people: given, viewerId, startHow, scanning }: {
+export function NewExpense({ groups, chosen, from, baseCurrency, people: given, viewerId, startHow, scanning }: {
   groups: Group[];
   /** A group's id, NO_GROUP, or null while nothing is picked. */
   chosen: string | null;
+  /** The group whose page this was opened from, kept in the address for the way back. */
+  from?: string;
   baseCurrency: string;
   /** Everyone in the chosen group, or only the viewer without one. */
   people: Person[];
@@ -63,7 +65,7 @@ export function NewExpense({ groups, chosen, baseCurrency, people: given, viewer
     setChanging(false);
     if (id === chosen) return;
     setLeft({});
-    startLoading(() => router.replace(`/expenses/new?group=${id}`, { scroll: false }));
+    startLoading(() => router.replace(`/expenses/new?group=${id}${from ? `&from=${from}` : ""}`, { scroll: false }));
   }
 
   const group = groups.find((g) => g.id === chosen);

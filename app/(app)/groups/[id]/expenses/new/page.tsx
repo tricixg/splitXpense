@@ -5,5 +5,5 @@ import { isUuid } from "@/lib/groups";
 export default async function NewGroupExpensePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  redirect(`/expenses/new?group=${id}`);
+  redirect(`/expenses/new?group=${id}&from=${id}`);
 }
