@@ -4,9 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { CATEGORIES, isCategory } from "@/lib/categories";
 import { CURRENCIES, isCurrency, toInput, currencyDecimals } from "@/lib/money";
-
-export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-export type PhotoType = (typeof PHOTO_TYPES)[number];
+import type { PhotoType } from "@/lib/photo-type";
 
 /** Without a key people can still type a receipt in. */
 export const canScan = () => Boolean(process.env.ANTHROPIC_API_KEY?.trim());

@@ -8,9 +8,10 @@ import { SERVER_ERROR } from "@/lib/errors";
 import { isUuid } from "@/lib/groups";
 import { parseJoinCode } from "@/lib/join-code";
 import { currencyDecimals, isCurrency, parseAmount, parseRate } from "@/lib/money";
+import { photoType } from "@/lib/photo-type";
 import { openItems, parseReceipt, splitReceipt, type ReceiptDraft } from "@/lib/receipt";
 import { fetchReceipt } from "@/lib/receipts";
-import { canScan, PHOTO_TYPES, readReceipt, type PhotoType, type Scan } from "@/lib/scan";
+import { canScan, readReceipt, type Scan } from "@/lib/scan";
 import { getSession } from "@/lib/session";
 import { MAX_NIGHTS, parseStay, STAY_SPLITS, stayShares, type Stay, type StayDraft } from "@/lib/stay";
 import { fetchStay } from "@/lib/stays";
@@ -346,16 +347,15 @@ export async function scanReceipt(form: FormData): Promise<{ scan: Scan } | { er
   if (!session) redirect("/login");
   if (!canScan()) return { error: "Reading photos isn’t set up yet. Type the items in below." };
   const photo = form.get("photo");
-  if (!(photo instanceof File) || !PHOTO_TYPES.includes(photo.type as PhotoType) || photo.size === 0) {
-    return { error: "Choose a photo of the receipt" };
-  }
+  const bytes = photo instanceof File ? Buffer.from(await photo.arrayBuffer()) : null;
+  const type = bytes && photoType(bytes);
+  if (!type) return { error: "Choose a photo of the receipt" };
   const currency = text(form, "currency");
   const allowed = await call("start_receipt_scan", {});
   if (allowed.error) return { error: allowed.error };
   try {
-    const data = Buffer.from(await photo.arrayBuffer()).toString("base64");
     const scan = await readReceipt(
-      { data, type: photo.type as PhotoType }, isCurrency(currency) ? currency : "SGD"
+      { data: bytes.toString("base64"), type }, isCurrency(currency) ? currency : "SGD"
     );
     return scan
       ? { scan }
