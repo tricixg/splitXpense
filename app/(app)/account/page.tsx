@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { saveName, savePassword, signOut } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { LegalLinks } from "@/components/LegalLinks";
 import { requireProfile } from "@/lib/session";
 
 const PAYLAH_URL = "https://www.dbs.com.sg/personal/mobile/paylink/index.html?tranRef=UUzrfWuACl";
@@ -44,6 +45,7 @@ export default async function AccountPage({
         Buy me a coffee with PayLah!
       </a>
       <ActionForm action={signOut} submit="Sign out" busy="Signing out…" buttonClass="btn ghost" />
+      <LegalLinks />
     </>
   );
 }

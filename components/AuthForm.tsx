@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { OFFLINE_ERROR } from "@/lib/errors";
 import { clearRejected, rejectField } from "@/lib/reject";
@@ -179,6 +180,12 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
           : method === "link" ? "Email me a magic link"
           : tab === "signin" ? "Sign in" : "Create account"}
       </button>
+      {tab === "signup" && (
+        <small className="muted">
+          By creating an account you agree to the <Link href="/terms">terms</Link> and{" "}
+          <Link href="/privacy">privacy policy</Link>.
+        </small>
+      )}
       <div className="links">
         <button type="button" className="link" onClick={() => {
           setMethod(method === "link" ? "password" : "link");

@@ -275,6 +275,13 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
   .summary .actions .btn { padding-inline: 10px; }
 }
 
+/* Privacy policy and terms */
+.legal { display: grid; gap: 12px; line-height: 1.6; }
+.legal h2 { margin-top: 14px; }
+.legal ul { display: grid; gap: 8px; padding-left: 20px; }
+.legal-links { font-size: 14px; }
+.legal-links a { display: inline-block; padding: 10px 6px; }
+
 /* Bottom navigation, phones only */
 .tabbar { display: none; }
 @media (max-width: 640px) {
