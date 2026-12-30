@@ -91,7 +91,6 @@ export default async function GroupPage({
         <Net nets={me.nets} currency={group.currency} />
         <div className="actions">
           {!single && <Link href={`/groups/${id}/expenses/new`} className="btn">Add expense</Link>}
-          {!single && <Link href={`/receipts/new?group=${id}`} className="btn ghost">Split receipt</Link>}
           {!alone && <Link href={`/groups/${id}/settle`} className="btn ghost">Record payment</Link>}
         </div>
       </section>

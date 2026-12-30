@@ -35,7 +35,7 @@ export default async function NewReceiptPage({
   const name = nameOf(members, userId);
   return (
     <>
-      <Link href={`/groups/${group.id}`} className="back">← {group.name}</Link>
+      <Link href={`/groups/${group.id}/expenses/new`} className="back">← Add expense</Link>
       <h1>Split a receipt</h1>
       <ReceiptForm groupId={group.id} baseCurrency={group.currency} viewerId={userId} scanning={canScan()}
         people={members.filter((m) => m.active).map((m) => ({ user_id: m.user_id, name: name(m.user_id) }))} />
