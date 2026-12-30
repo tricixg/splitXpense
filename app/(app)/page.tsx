@@ -23,10 +23,10 @@ export default async function HomePage() {
           <div className="card empty">
             <p className="huge" aria-hidden>🧾</p>
             <h2>Nothing to split yet</h2>
-            <p className="muted">Start a group for a trip, your flat or dinner, or split a single receipt.</p>
+            <p className="muted">Start a group for a trip, your flat or dinner, or split a single expense.</p>
             <div className="actions">
-              <Link href="/groups/new" className="btn">Add group</Link>
-              <Link href="/receipts/new" className="btn ghost">Split receipt</Link>
+              <Link href="/expenses/new" className="btn">New expense</Link>
+              <Link href="/groups/new" className="btn ghost">Add group</Link>
             </div>
             <Link href="/groups">I have an invite code</Link>
           </div>
@@ -48,13 +48,16 @@ export default async function HomePage() {
       .select("id, group_id, from_user, to_user, amount, currency, paid_on, created_at").in("group_id", ids)
       .order("paid_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .limit(RECENT),
-    supabase.from("receipts").select("id, group_id, title, spent_on")
+    supabase.from("receipts").select("id, group_id, title, spent_on, people")
       .in("group_id", ids).is("expense_id", null)
       .order("created_at", { ascending: false }).order("id"),
   ]);
   if (expenses.error) throw new Error(expenses.error.message);
   if (payments.error) throw new Error(payments.error.message);
   if (receipts.error) throw new Error(receipts.error.message);
+
+  /** Receipts the viewer can pick items on. */
+  const open = receipts.data.filter((r) => r.people === null || (r.people as string[]).includes(userId));
 
   const feed = [
     ...expenses.data.map((e) => ({ kind: "expense" as const, date: e.spent_on as string, ...e })),
@@ -73,7 +76,7 @@ export default async function HomePage() {
   }
   const name = (id: string) => (id === userId ? "You" : (names.get(id) ?? "Someone"));
   const groups = new Map(rows.map((g) => [g.id, g]));
-  /** A receipt split on its own has a group of its own, named after it. */
+  /** A receipt or amount split on its own has a group of its own, named after it. */
   const groupName = (id: string) => {
     const group = groups.get(id);
     return group?.kind === "group" ? group.name : undefined;
@@ -95,11 +98,11 @@ export default async function HomePage() {
 
       <div className="dash">
         <div className="stack">
-          {receipts.data.length > 0 && (
+          {open.length > 0 && (
             <section className="card">
-              <h2>Receipts to claim</h2>
+              <h2>Pick your items</h2>
               <ul className="list">
-                {receipts.data.map((r) => (
+                {open.map((r) => (
                   <li key={r.id}>
                     <Link href={`/receipts/${r.id}`} className="item">
                       <span className="avatar" aria-hidden>🧾</span>
@@ -128,7 +131,7 @@ export default async function HomePage() {
 
         <section className="card">
           <h2>Recent activity</h2>
-          {feed.length === 0 && <p className="muted">Nothing yet. Open a group to add the first expense.</p>}
+          {feed.length === 0 && <p className="muted">Nothing yet. Tap New expense to add the first one.</p>}
           <ul className="list">
             {feed.map((item) => (
               <li key={item.id}>

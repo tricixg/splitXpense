@@ -27,11 +27,13 @@ const SPLITS: { id: StaySplit; label: string; about: string }[] = [
 ];
 
 export function StayForm({
-  groupId, baseCurrency, people, viewerId, existing, basics, onSwitch,
+  groupId, baseCurrency, people, payers = people, viewerId, existing, basics, onSwitch,
 }: {
   groupId: string;
   baseCurrency: string;
   people: Person[];
+  /** Who can have paid, if not only the people staying. */
+  payers?: Person[];
   viewerId: string;
   existing?: ExistingStay;
   /** What was already typed in the ordinary expense form. */
@@ -65,7 +67,8 @@ export function StayForm({
   useEffect(() => setDate((current) => current || localToday()), []);
 
   const all = Array.from({ length: nights }, (_, i) => i);
-  const guests = people.map((p) => ({ user_id: p.user_id, nights: all.filter((i) => there[p.user_id][i]) }));
+  const nightsOf = (id: string) => there[id] ?? all.map(() => true); // someone added since is there throughout
+  const guests = people.map((p) => ({ user_id: p.user_id, nights: all.filter((i) => nightsOf(p.user_id)[i]) }));
   const draft: StayDraft = { amount, currency, nights, split, fee, prices: split === "night" ? prices : null, guests };
   const parsed = parseStay(draft);
   const shares = parsed.ok ? stayShares(parsed.stay) : null;
@@ -100,7 +103,8 @@ export function StayForm({
   }
 
   function set(value: boolean, ids: string[], days: number[]) {
-    setThere(Object.fromEntries(Object.entries(there).map(([id, row]) =>
+    const rows = { ...there, ...Object.fromEntries(people.map((p) => [p.user_id, nightsOf(p.user_id)])) };
+    setThere(Object.fromEntries(Object.entries(rows).map(([id, row]) =>
       [id, ids.includes(id) ? row.map((on, i) => (days.includes(i) ? value : on)) : row])));
   }
 
@@ -199,7 +203,7 @@ export function StayForm({
           <label>
             Paid by
             <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-              {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+              {payers.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
             </select>
           </label>
           {onSwitch && (
@@ -238,7 +242,7 @@ export function StayForm({
                     </button>
                   </th>
                   {all.map((i) => {
-                    const mine = there[p.user_id];
+                    const mine = nightsOf(p.user_id);
                     const on = mine[i];
                     return (
                       <td key={i}>

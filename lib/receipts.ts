@@ -7,6 +7,8 @@ import { getSession, requireProfile } from "@/lib/session";
 export type Receipt = {
   id: string; group_id: string; title: string; category: string; currency: string; paid_by: string;
   spent_on: string; version: number; expense_id: string | null;
+  /** Who can claim items; null is everyone in the group. */
+  people: string[] | null;
 } & Charges;
 
 /**
@@ -18,7 +20,7 @@ export async function fetchReceipt(id: string) {
   if (!session || !isUuid(id)) return null;
   const { data, error } = await session.supabase
     .from("receipts")
-    .select("id, group_id, title, category, currency, paid_by, spent_on, service, tax, discount, rounding, version, expense_id, receipt_items(id, name, quantity, amount, position, receipt_claims(item_id, user_id, shares))")
+    .select("id, group_id, title, category, currency, paid_by, spent_on, service, tax, discount, rounding, version, expense_id, people, receipt_items(id, name, quantity, amount, position, receipt_claims(item_id, user_id, shares))")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(error.message);

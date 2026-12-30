@@ -216,6 +216,7 @@ ul.card.list { padding-block: 6px; }
 
 /* Receipts */
 .scan { display: grid; gap: 12px; }
+.scan .link { justify-self: center; min-height: 44px; }
 .scan .btn { position: relative; }
 .btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 .btn .hidden-file { position: absolute; inset: 0; opacity: 0; margin: 0; min-height: 0; cursor: pointer; }
@@ -228,8 +229,23 @@ ul.card.list { padding-block: 6px; }
 .line input:nth-child(3) { text-align: right; }
 .line .btn { padding: 0; font-size: 18px; }
 .total { display: flex; justify-content: space-between; font-size: 18px; }
-.acting { display: block; margin-top: 12px; }
-.claim { display: grid; gap: 8px; padding: 12px 0; }
+.acting { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.acting select { width: auto; max-width: 128px; margin: 0; }
+/* Flex, not grid: something sticky inside a grid can't leave its own row. */
+.claims { display: flex; flex-direction: column; gap: 16px; }
+.picks { display: grid; gap: 12px; list-style: none; }
+.pick { display: grid; gap: 10px; padding: 14px; }
+.pick[data-mine="true"] { border-color: var(--moss); box-shadow: 0 0 0 1px var(--moss); }
+.picking { display: flex; gap: 8px; }
+.picking .btn:first-child { flex: 1; min-width: 0; white-space: normal; }
+.btn.had { background: var(--moss); color: var(--card); gap: 6px; }
+/* Clear of the tabs on phones, and of the button that rises out of them. */
+.sharebar {
+  position: sticky; bottom: calc(var(--tabbar, -24px) + 40px); z-index: 1; display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px; box-shadow: 0 4px 16px rgba(17, 32, 26, 0.18);
+}
+.sharebar strong { font-size: 20px; line-height: 1.3; }
+.sharebar .neg { font-size: 14px; text-align: right; }
 .tag { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 8px; border-radius: 99px; background: var(--moss-soft); color: var(--moss); }
 .tag.open { background: var(--rust-soft); color: var(--rust); }
 .stepper { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -242,6 +258,23 @@ details[open] summary .num::after { content: "▴"; }
 .breakdown { font-size: 14px; color: var(--muted); padding-bottom: 12px; }
 .breakdown div { display: flex; justify-content: space-between; }
 .finish { margin-top: 12px; }
+
+/* New expense */
+.tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 12px; border: 2px solid var(--line);
+  border-radius: 12px; background: var(--card); color: var(--ink); font: 400 15px/1.3 var(--font-sans); text-align: left; cursor: pointer;
+}
+.tile svg { color: var(--moss); }
+.tile[aria-pressed="true"] { border-color: var(--moss); background: var(--moss-soft); }
+.choice { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.whoisin { display: grid; gap: 10px; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.name {
+  min-height: 44px; max-width: 100%; padding: 8px 14px; border: 2px solid var(--line); border-radius: 99px; background: none;
+  color: var(--muted); font: 600 15px/1.2 var(--font-sans); text-decoration: line-through; overflow-wrap: anywhere; cursor: pointer;
+}
+.name[aria-pressed="true"] { border-color: var(--moss); background: var(--moss-soft); color: var(--ink); text-decoration: none; }
+.each { font-size: 20px; }
+.mine .stepper.field { min-width: 136px; margin: 0; }
 
 /* Accommodation */
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -313,7 +346,7 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
 /* The chosen tab takes over the highlight before its page arrives. */
 .tabbar:has([data-pending]) a:not(.split, :has([data-pending])) { color: var(--muted); font-weight: 400; }
 
-/* Split receipt keeps its colour whichever tab is chosen, and gets a ring when it is the one. */
+/* New expense keeps its colour whichever tab is chosen, and gets a ring when it is the one. */
 .tabbar .split { font-weight: 700; }
 .split[aria-current], .split:has([data-pending]) { --ring: 0 0 0 3px var(--moss-soft), 0 0 0 5px var(--split); }
 

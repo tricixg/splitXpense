@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { deleteReceipt, reopenReceipt } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
-import { InvitePeople } from "@/components/InvitePeople";
+import { CodeCard, InvitePeople } from "@/components/InvitePeople";
 import { ReceiptClaims } from "@/components/ReceiptClaims";
+import { ReceiptPeople } from "@/components/ReceiptPeople";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
+import { Transfers } from "@/components/Transfers";
 import { nameOf } from "@/lib/groups";
+import { formatMoney } from "@/lib/money";
+import { receiptTotal } from "@/lib/receipt";
 import { loadReceipt } from "@/lib/receipts";
+import { transfersByCurrency } from "@/lib/settle";
 
 export const metadata: Metadata = { title: "Receipt" };
 
@@ -14,9 +19,13 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const { receipt, items, claims, group, members, me, userId } = await loadReceipt(id);
   const name = nameOf(members, userId);
-  const single = group.kind === "receipt";
+  const single = group.kind !== "group";
   const finished = receipt.expense_id !== null;
-  const involved = new Set([receipt.paid_by, ...claims.map((c) => c.user_id)]);
+  const claimed = new Set(claims.map((c) => c.user_id));
+  const joined = members.filter((m) => m.active);
+  const onIt = (id: string) => receipt.people === null || receipt.people.includes(id);
+  const total = receiptTotal(items.reduce((sum, i) => sum + i.amount, 0), receipt);
+  const transfers = single ? transfersByCurrency(members, group.currency) : [];
   const { service, tax, discount, rounding } = receipt;
   const date = new Intl.DateTimeFormat("en-SG", {
     day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
@@ -30,7 +39,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         <h1>{receipt.title}</h1>
         {!finished && <Link href={`/receipts/${id}/edit`} className="btn ghost">Edit</Link>}
       </div>
-      <p className="muted">{date} · {name(receipt.paid_by)} paid</p>
+      <p className="muted">{name(receipt.paid_by)} paid {formatMoney(total, receipt.currency)} · {date}</p>
 
       {finished && (
         <section className="card summary">
@@ -38,17 +47,32 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             <strong>Finished.</strong>{" "}
             {single ? "Everyone’s share is worked out." : `It’s in the balances of ${group.name}.`}
           </p>
-          <Link href={`/groups/${group.id}`} className="btn">{single ? "Settle up" : "See balances"}</Link>
+          <Link href={`/groups/${group.id}`} className="btn ghost">{single ? "See payments" : "See balances"}</Link>
+        </section>
+      )}
+      {finished && transfers.length > 0 && (
+        <section className="card">
+          <h2>To settle up</h2>
+          <Transfers groupId={group.id} transfers={transfers} viewerId={userId} name={name} />
         </section>
       )}
 
-      {!finished && (
-        <div className="actions">
-          <InvitePeople group={group} members={members} name={single ? receipt.title : group.name}
-            note={single
-              ? "Friends who open the link or enter the code can claim their items."
-              : `Everyone in ${group.name} can claim items. Others can join the group with this code.`} />
-        </div>
+      {!finished && single && (joined.length === 1 ? (
+        <CodeCard group={group} members={members} name={receipt.title} note="Friends who join can pick what they had." />
+      ) : (
+        <section className="card head">
+          <span className="grow">
+            <strong>{joined.length} people joined</strong>
+            <small>{joined.map((m) => name(m.user_id)).join(", ")}</small>
+          </span>
+          <InvitePeople group={group} members={members} name={receipt.title} label="Invite" buttonClass="btn ghost"
+            note="Friends who join can pick what they had." />
+        </section>
+      ))}
+      {!finished && !single && (
+        <ReceiptPeople receiptId={id} groupName={group.name}
+          people={joined.map((m) => ({ user_id: m.user_id, name: name(m.user_id) }))}
+          included={joined.filter((m) => onIt(m.user_id)).map((m) => m.user_id)} />
       )}
 
       <ReceiptClaims
@@ -62,7 +86,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         viewerId={userId}
         payerId={receipt.paid_by}
         people={members
-          .filter((m) => m.active || involved.has(m.user_id))
+          .filter((m) => (m.active && onIt(m.user_id)) || claimed.has(m.user_id))
           .map((m) => ({ user_id: m.user_id, name: name(m.user_id), active: m.active }))}
       />
 

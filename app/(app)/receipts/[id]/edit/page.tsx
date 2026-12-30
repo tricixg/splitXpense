@@ -19,9 +19,9 @@ export default async function EditReceiptPage({ params }: { params: Promise<{ id
     <>
       <Link href={`/receipts/${id}`} className="back">← {receipt.title}</Link>
       <h1>Edit receipt</h1>
-      <p className="muted">Claims stay on the items they were made on.</p>
+      <p className="muted">What people picked stays on the items they picked.</p>
       <ReceiptForm
-        groupId={group.kind === "receipt" ? undefined : group.id}
+        groupId={group.kind !== "group" ? undefined : group.id}
         baseCurrency={group.currency}
         viewerId={userId}
         scanning={false}

@@ -13,16 +13,16 @@ export default async function GroupSettingsPage({ params }: { params: Promise<{ 
   const { group, members, me, userId } = await loadGroup(id, "/settings");
   const name = nameOf(members, userId);
   const isOwner = me.role === "owner";
-  // A receipt on its own takes its name from the receipt.
-  const receipt = group.kind === "receipt";
-  const noun = receipt ? "receipt" : "group";
+  // A receipt or amount on its own takes its name from itself.
+  const single = group.kind !== "group";
+  const noun = group.kind;
 
   return (
     <>
       <Link href={`/groups/${id}`} className="back">← {group.name}</Link>
-      <h1>{receipt ? "Receipt" : "Group"} settings</h1>
+      <h1>{noun[0].toUpperCase() + noun.slice(1)} settings</h1>
 
-      {isOwner && !receipt && (
+      {isOwner && !single && (
         <section className="card">
           <ActionForm action={updateGroup} submit="Save" values={{ group: id }}>
             <label>Name<input name="name" defaultValue={group.name} maxLength={80} required /></label>
@@ -59,7 +59,7 @@ export default async function GroupSettingsPage({ params }: { params: Promise<{ 
           confirm={`Leave this ${noun}?`} values={{ group: id, user: userId }} />
         {isOwner && (
           <ActionForm action={deleteGroup} submit={`Delete ${noun}`} busy="Deleting…" buttonClass="btn del"
-            confirm={`Delete “${group.name}” ${receipt ? "and its payments" : "and all its expenses"} for everyone? This can’t be undone.`}
+            confirm={`Delete “${group.name}” ${single ? "and its payments" : "and all its expenses"} for everyone? This can’t be undone.`}
             values={{ group: id }} />
         )}
       </section>
