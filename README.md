@@ -5,6 +5,9 @@ Share expenses with friends and see who owes whom.
 - Accounts with an email magic link, a password, or both
 - Join a group by opening an invite link or typing its 8-character code
 - Split equally, by exact amounts, by percentage or by shares
+- Accommodation split by night: tap who stayed when, then share each night between whoever was there,
+  pay one price per person per night, or split equally. Nights can have their own prices, fees are
+  shared equally, and everyone can change their own nights afterwards
 - Scan a receipt and let everyone claim what they had, or a share of an item. Service charge, GST,
   discounts and rounding follow in proportion. Works in a group, or on its own with a code or link
 - Suggested payments to settle up, and a record of payments made
@@ -55,6 +58,8 @@ When updating, run new migrations before deploying the code that uses them.
 - Browsers can read only their own groups (row level security) and cannot write to tables. Every
   change goes through a SQL function that checks membership and locks the group
   (`supabase/migrations`), called from `app/actions.ts`.
+- Accommodation is an ordinary expense plus a row in `stays` and the nights of each guest. Shares are
+  worked out again on every change (`lib/stay.ts`), and a change based on outdated nights is refused.
 - A receipt belongs to a group; one split on its own gets a small group of kind `receipt`, so codes,
   balances and payments work the same. Claims are kept apart from the balances until someone finishes
   the receipt, which saves an ordinary expense. Reopening it removes that expense (`lib/receipt.ts`).

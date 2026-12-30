@@ -12,7 +12,11 @@ export type SplitResult = { ok: true; splits: Split[] } | { ok: false; error: st
  */
 export function allocate(total: number, weights: number[]): number[] {
   // Integer weights and BigInt keep this exact for any amount we accept.
-  const scaled = weights.map((w) => BigInt(Math.round(w * 10_000)));
+  return allocateExact(total, weights.map((w) => BigInt(Math.round(w * 10_000))));
+}
+
+/** The same, for weights worked out as whole numbers of any size. */
+export function allocateExact(total: number, scaled: bigint[]): number[] {
   const sum = scaled.reduce((a, b) => a + b, BigInt(0));
   if (sum <= BigInt(0)) throw new Error("allocate: weights must add up to more than zero");
   const parts = scaled.map((w, index) => {

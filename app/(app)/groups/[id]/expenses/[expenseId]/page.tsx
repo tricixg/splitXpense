@@ -7,6 +7,7 @@ import { ExpenseForm } from "@/components/ExpenseForm";
 import { isUuid, loadGroup, nameOf } from "@/lib/groups";
 import { toInput } from "@/lib/money";
 import { linkedReceipt } from "@/lib/receipts";
+import { stayNights } from "@/lib/stays";
 
 export const metadata: Metadata = { title: "Edit expense" };
 
@@ -20,13 +21,14 @@ export default async function ExpensePage({
   const { supabase, group, members, userId } = await loadGroup(id, `/expenses/${expenseId}`);
   const { data: expense, error } = await supabase
     .from("expenses")
-    .select("*, expense_splits(user_id, amount, weight), receipts(id)")
+    .select("*, expense_splits(user_id, amount, weight), receipts(id), stays(nights)")
     .eq("id", expenseId).eq("group_id", id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!expense) notFound();
   // Shares from a receipt are changed on the receipt, so the two can't disagree.
   const receiptId = linkedReceipt(expense.receipts);
   if (receiptId) redirect(`/receipts/${receiptId}`);
+  if (stayNights(expense.stays)) redirect(`/groups/${id}/stays/${expenseId}`);
 
   const name = nameOf(members, userId);
   const splits = expense.expense_splits as { user_id: string; amount: number; weight: number | null }[];

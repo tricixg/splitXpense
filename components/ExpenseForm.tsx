@@ -31,7 +31,7 @@ const MODES: { id: SplitMode; label: string }[] = [
 ];
 
 export function ExpenseForm({
-  groupId, baseCurrency, people, viewerId, existing,
+  groupId, baseCurrency, people, viewerId, existing, tabs,
 }: {
   groupId: string;
   /** The group's currency, picked unless the expense was in another one. */
@@ -39,6 +39,8 @@ export function ExpenseForm({
   people: Person[];
   viewerId: string;
   existing?: ExpenseDraft;
+  /** Switches to another kind of expense. */
+  tabs?: React.ReactNode;
 }) {
   const [description, setDescription] = useState(existing?.description ?? "");
   const [category, setCategory] = useState(existing?.category ?? "food");
@@ -118,6 +120,7 @@ export function ExpenseForm({
 
   return (
     <form method="post" data-ready={ready} className="card form" onSubmit={onSubmit}>
+      {tabs}
       <label>
         What was it for?
         <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={120}

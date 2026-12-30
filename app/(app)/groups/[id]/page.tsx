@@ -11,6 +11,8 @@ import { isSettled, loadGroup, nameOf } from "@/lib/groups";
 import { balanceList, formatMoney } from "@/lib/money";
 import { linkedReceipt } from "@/lib/receipts";
 import { transfersByCurrency } from "@/lib/settle";
+import { nightCount } from "@/lib/stay";
+import { stayNights } from "@/lib/stays";
 
 export const metadata: Metadata = { title: "Group" };
 
@@ -34,7 +36,7 @@ export default async function GroupPage({
   // The newest `show` of each kind always contain the newest `show` overall.
   const [expenses, payments, conversions, receipts] = await Promise.all([
     supabase.from("expenses")
-      .select("id, description, category, amount, currency, paid_by, spent_on, created_at, expense_splits(user_id, amount), receipts(id)")
+      .select("id, description, category, amount, currency, paid_by, spent_on, created_at, expense_splits(user_id, amount), receipts(id), stays(nights)")
       .eq("group_id", id)
       .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .limit(show + 1),
@@ -180,14 +182,15 @@ export default async function GroupPage({
             const share = item.expense_splits.find((s) => s.user_id === userId)?.amount ?? 0;
             const effect = (item.paid_by === userId ? item.amount : 0) - share;
             const receipt = linkedReceipt(item.receipts);
+            const nights = stayNights(item.stays);
             const money = (minor: number) => formatMoney(minor, item.currency);
             return (
               <li key={item.id}>
-                <Link href={receipt ? `/receipts/${receipt}` : `/groups/${id}/expenses/${item.id}`} className="item">
-                  <span className="avatar" aria-hidden>{categoryEmoji(item.category)}</span>
+                <Link href={receipt ? `/receipts/${receipt}` : `/groups/${id}/${nights ? "stays" : "expenses"}/${item.id}`} className="item">
+                  <span className="avatar" aria-hidden>{nights ? "🛏️" : categoryEmoji(item.category)}</span>
                   <span className="grow">
                     <strong>{item.description}</strong>
-                    <small>{day(item.date)} · {name(item.paid_by)} paid {money(item.amount)}</small>
+                    <small>{day(item.date)}{nights && ` · ${nightCount(nights)}`} · {name(item.paid_by)} paid {money(item.amount)}</small>
                   </span>
                   <span className={`net ${effect > 0 ? "pos" : effect < 0 ? "neg" : "muted"}`}>
                     <small>{effect > 0 ? "you lent" : effect < 0 ? "you borrowed" : "no change"}</small>
