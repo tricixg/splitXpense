@@ -15,7 +15,8 @@ import { canScan, readReceipt, type Scan } from "@/lib/scan";
 import { getSession } from "@/lib/session";
 import { MAX_NIGHTS, parseStay, STAY_SPLITS, stayShares, type Stay, type StayDraft } from "@/lib/stay";
 import { fetchStay } from "@/lib/stays";
-import { SPLIT_MODES, computeSplits, type SplitMode } from "@/lib/split";
+import { SPLIT_MODES, allocate, computeSplits, type SplitMode } from "@/lib/split";
+import { MAX_PLACES } from "@/lib/places";
 import { setTheme, type Theme } from "@/lib/theme";
 
 export type ActionResult = { error?: string; done?: string } | void;
@@ -251,6 +252,43 @@ export async function saveExpense(input: ExpenseInput): Promise<ActionResult> {
   redirect(`/groups/${input.groupId}`);
 }
 
+export type OpenExpenseInput = Pick<
+  ExpenseInput, "id" | "isNew" | "description" | "category" | "amount" | "paidBy" | "currency" | "date"
+> & {
+  /** How many people share it, including those who haven't joined yet. */
+  places: number;
+};
+
+/** Saves an amount split without a group: equal places that people take as they join. */
+export async function saveOpenExpense(input: OpenExpenseInput): Promise<ActionResult> {
+  const currency = String(input.currency);
+  if (!isCurrency(currency)) return { error: "Choose a currency" };
+  const description = String(input.description).trim();
+  if (!description || description.length > 120) return { error: "Say what the expense was for" };
+  const amount = parseAmount(String(input.amount), currency);
+  if (!amount) return { error: "Enter an amount" };
+  if (!isDate(String(input.date))) return { error: "Choose a date" };
+  if (!isUuid(input.id) || !isUuid(input.paidBy) || !isCategory(input.category)) return { error: SERVER_ERROR };
+  const { places } = input;
+  if (!Number.isInteger(places) || places < 2 || places > MAX_PLACES) {
+    return { error: `Choose between 2 and ${MAX_PLACES} people` };
+  }
+  if (amount < places) return { error: "The amount is too small to split between that many people" };
+  const result = await call<string>("save_open_expense", {
+    p_id: input.id,
+    p_is_new: Boolean(input.isNew),
+    p_description: description,
+    p_category: input.category,
+    p_amount: amount,
+    p_currency: currency,
+    p_paid_by: input.paidBy,
+    p_spent_on: input.date,
+    p_places: allocate(amount, Array<number>(places).fill(1)),
+  });
+  if (result.error) return { error: result.error };
+  redirect(`/groups/${result.data}`);
+}
+
 export type StayInput = StayDraft & {
   groupId: string;
   id: string;
@@ -428,12 +466,17 @@ export async function scanReceipt(form: FormData): Promise<{ scan: Scan } | { er
   }
 }
 
+const isPeople = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.length <= 200 && value.every(isUuid);
+
 export type ReceiptInput = ReceiptDraft & {
   id: string;
   isNew: boolean;
   /** Left out for a receipt of its own. */
   groupId?: string;
   paidBy: string;
+  /** Who can claim items of a new receipt; left out for everyone in the group. */
+  people?: string[];
 };
 
 export async function saveReceipt(input: ReceiptInput): Promise<ActionResult> {
@@ -442,7 +485,8 @@ export async function saveReceipt(input: ReceiptInput): Promise<ActionResult> {
   const strings = [input?.title, input?.date, input?.currency, input?.service, input?.tax, input?.discount, input?.rounding];
   if (
     !strings.every((s) => typeof s === "string") || !isUuid(input.id) || !isUuid(input.paidBy) ||
-    (input.groupId !== undefined && !isUuid(input.groupId)) || !isCategory(input.category) ||
+    (input.groupId !== undefined && !isUuid(input.groupId)) ||
+    (input.people !== undefined && !isPeople(input.people)) || !isCategory(input.category) ||
     !Array.isArray(input.items) || input.items.length > 200 ||
     !input.items.every((i) =>
       isUuid(i?.id) && [i.name, i.quantity, i.amount].every((s) => typeof s === "string"))
@@ -470,9 +514,18 @@ export async function saveReceipt(input: ReceiptInput): Promise<ActionResult> {
     p_discount: parsed.charges.discount,
     p_rounding: parsed.charges.rounding,
     p_items: parsed.items,
+    p_people: input.people ?? null,
   });
   if (result.error) return { error: result.error };
   redirect(`/receipts/${input.id}`);
+}
+
+/** Changes who can claim items; null is everyone in the group. */
+export async function saveReceiptPeople(receipt: string, people: string[] | null): Promise<ActionResult> {
+  if (!isUuid(receipt) || !(people === null || isPeople(people))) return { error: SERVER_ERROR };
+  const result = await call("set_receipt_people", { p_receipt: receipt, p_people: people });
+  refresh();
+  if (result.error) return { error: result.error };
 }
 
 /** Sets how many of an item these people had; 0 takes their claim away. */

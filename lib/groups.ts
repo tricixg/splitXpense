@@ -17,10 +17,16 @@ export type Member = {
 export const isSettled = (m: Pick<Member, "nets">) =>
   Object.values(m.nets).every((net) => Number(net) === 0);
 
-/** A row of the signed-in user's groups. A receipt split on its own is a small group of kind "receipt". */
+/**
+ * "group" is one people made. A receipt or an amount split without one gets a small group of its own,
+ * of kind "receipt" or "expense".
+ */
+export type GroupKind = "group" | "receipt" | "expense";
+
+/** A row of the signed-in user's groups. */
 export type GroupRow = {
   id: string; name: string; emoji: string; currency: string; member_count: number; nets: Record<string, number>;
-  kind: "group" | "receipt"; open_receipts: number;
+  kind: GroupKind; open_receipts: number;
 };
 
 /** For pages: every group the signed-in user is in, newest first. */
@@ -49,7 +55,7 @@ export async function loadGroup(id: string, path = "") {
   const members = balances.data as Member[];
   const me = members.find((m) => m.user_id === session.userId);
   if (!me) notFound();
-  return { ...session, group: group.data, members, me };
+  return { ...session, group: { ...group.data, kind: group.data.kind as GroupKind }, members, me };
 }
 
 /** "You" for the viewer, otherwise the member's name. */

@@ -4,12 +4,14 @@ import { redirect } from "next/navigation";
 import { deleteConversion, deletePayment } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { ExpenseRow, EXPENSE_COLUMNS } from "@/components/ExpenseRow";
-import { InvitePeople } from "@/components/InvitePeople";
+import { CodeCard, InvitePeople } from "@/components/InvitePeople";
 import { Net } from "@/components/Net";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
+import { Transfers } from "@/components/Transfers";
 import { formatDay } from "@/lib/dates";
 import { isSettled, loadGroup, nameOf } from "@/lib/groups";
 import { balanceList, formatMoney } from "@/lib/money";
+import type { Place } from "@/lib/places";
 import { transfersByCurrency } from "@/lib/settle";
 
 export const metadata: Metadata = { title: "Group" };
@@ -28,7 +30,7 @@ export default async function GroupPage({
   const show = Math.min(MAX, Math.max(PAGE, Math.trunc(Number((await searchParams).show)) || PAGE));
 
   // The newest `show` of each kind always contain the newest `show` overall.
-  const [expenses, payments, conversions, receipts] = await Promise.all([
+  const [expenses, payments, conversions, receipts, taken] = await Promise.all([
     supabase.from("expenses")
       .select(EXPENSE_COLUMNS)
       .eq("group_id", id)
@@ -47,12 +49,21 @@ export default async function GroupPage({
     supabase.from("receipts").select("id, title, spent_on, paid_by")
       .eq("group_id", id).is("expense_id", null)
       .order("created_at", { ascending: false }).order("id"),
+    // Only an amount split without a group has places.
+    group.kind === "expense"
+      ? supabase.from("expense_places").select("place, amount, user_id, expenses!inner(group_id, currency)")
+        .eq("expenses.group_id", id).order("place")
+      : { data: [], error: null },
   ]);
   if (expenses.error) throw new Error(expenses.error.message);
   if (payments.error) throw new Error(payments.error.message);
   if (conversions.error) throw new Error(conversions.error.message);
   if (receipts.error) throw new Error(receipts.error.message);
-  const single = group.kind === "receipt";
+  if (taken.error) throw new Error(taken.error.message);
+  const single = group.kind !== "group";
+  const places = taken.data as Place[];
+  const openPlaces = places.filter((p) => !p.user_id).length;
+  const placeCurrency = expenses.data[0]?.currency ?? group.currency;
   if (single && receipts.data.length > 0) redirect(`/receipts/${receipts.data[0].id}`);
 
   const feed = [
@@ -80,15 +91,34 @@ export default async function GroupPage({
       <div className="head">
         <h1><span aria-hidden>{group.emoji}</span> {group.name}</h1>
         <div className="actions">
-          <InvitePeople group={group} members={members} buttonClass={alone ? "btn" : "btn ghost"} />
+          {places.length === 0 && <InvitePeople group={group} members={members} buttonClass={alone ? "btn" : "btn ghost"} />}
           <Link href={`/groups/${id}/settings`} className="btn ghost">Settings</Link>
         </div>
       </div>
 
+      {openPlaces > 0 && (
+        <CodeCard group={group} members={members} name={group.name} note="Each friend who joins takes one place." />
+      )}
+      {places.length > 0 && (
+        <section className="card">
+          <h2>{places.length - openPlaces} of {places.length} joined</h2>
+          <ul className="list">
+            {places.map((p) => (
+              <li key={p.place} className="item">
+                <span className={p.user_id ? "grow" : "grow muted"}>{p.user_id ? name(p.user_id) : "Open place"}</span>
+                <span className="num muted">{formatMoney(p.amount, placeCurrency)}</span>
+              </li>
+            ))}
+          </ul>
+          {openPlaces > 0 && <p className="muted">Until someone takes a place, its share stays with whoever paid.</p>}
+          <p><Link href="/expenses/new">Add another expense</Link></p>
+        </section>
+      )}
+
       <section className="card summary">
         <Net nets={me.nets} currency={group.currency} />
         <div className="actions">
-          {!single && <Link href={`/groups/${id}/expenses/new`} className="btn">Add expense</Link>}
+          {!single && <Link href={`/expenses/new?group=${id}`} className="btn">New expense</Link>}
           {!alone && <Link href={`/groups/${id}/settle`} className="btn ghost">Record payment</Link>}
         </div>
       </section>
@@ -122,21 +152,7 @@ export default async function GroupPage({
               everything in one currency, or pay each currency separately.
             </p>
           )}
-          <ul className="list">
-            {transfers.map((t) => (
-              <li key={`${t.currency}${t.from}${t.to}`} className="item">
-                <span className="grow">
-                  <strong>{name(t.from)}</strong> {t.from === userId ? "pay" : "pays"}{" "}
-                  <strong>{t.to === userId ? "you" : name(t.to)}</strong>
-                </span>
-                <span className="num">{formatMoney(t.amount, t.currency)}</span>
-                <Link className="btn ghost sm"
-                  href={`/groups/${id}/settle?from=${t.from}&to=${t.to}&amount=${t.amount}&currency=${t.currency}`}>
-                  Mark paid
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <Transfers groupId={id} transfers={transfers} viewerId={userId} name={name} />
         </section>
       )}
 

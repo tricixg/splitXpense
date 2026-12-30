@@ -421,6 +421,39 @@ describe("receipts", () => {
     await expect(as(ANN, "select remove_member($1,$2)", [group, ANN])).rejects.toThrow(/open receipts/);
   });
 
+  it("can be for some of the group, who alone can claim", async () => {
+    const people = (user: string, ids: string[] | null) => as(user, "select set_receipt_people($1,$2)", [receipt, ids]);
+    const who = async () => (await as<{ people: string[] | null }>(CAT, "select people from receipts where id=$1", [receipt]))[0].people;
+    expect(await who()).toBeNull();
+    await claim(CAT, RICE, [CAT, BEN], 1);
+    const { version } = await read();
+    await people(ANN, [ANN, BEN, BEN]);
+    expect(await who()).toEqual([ANN, BEN]);
+    expect((await read()).version).toBeGreaterThan(version);
+    expect(await as(ANN, "select user_id from receipt_claims")).toEqual([{ user_id: BEN }]);
+    await expect(claim(CAT, RICE, [CAT], 1)).rejects.toThrow(/not on this receipt/);
+    await expect(claim(ANN, RICE, [ANN, CAT], 1)).rejects.toThrow(/not on this receipt/);
+    await expect(people(ANN, [])).rejects.toThrow(/at least one/);
+    await expect(people(ANN, [EVE])).rejects.toThrow(/no longer in the group/);
+    await expect(people(EVE, null)).rejects.toThrow(/not part of it/);
+    await saveReceipt(ANN, group, receipt, false); // editing leaves them alone
+    expect(await who()).toEqual([ANN, BEN]);
+    await as(BEN, "select remove_member($1,$2)", [group, BEN]);
+    expect(await who()).toEqual([ANN]);
+    await people(CAT, null);
+    await claim(CAT, RICE, [CAT], 1);
+    await claim(CAT, BEER, [CAT], 3);
+    await finish(ANN, split([CAT, 4796]));
+    await expect(people(ANN, [ANN])).rejects.toThrow(/finished/);
+  });
+
+  it("starts with the people chosen for it", async () => {
+    const rid = id();
+    await as(ANN, "select save_receipt($1,$2,true,'Tea','food','SGD',$3,'2026-12-30',0,0,0,0,$4,$5)",
+      [group, rid, ANN, items([id(), "Tea", 1, 100]), [BEN]]);
+    expect(await as(CAT, "select people from receipts where id=$1", [rid])).toEqual([{ people: [BEN] }]);
+  });
+
   it("limits how many photos are read a day", async () => {
     for (let i = 0; i < 20; i++) await as(CAT, "select start_receipt_scan()");
     await expect(as(CAT, "select start_receipt_scan()")).rejects.toThrow(/20 receipts/);
@@ -436,6 +469,93 @@ describe("receipts", () => {
     await fill("1 hour");
     await expect(as(BEN, "select start_receipt_scan()")).rejects.toThrow(/Too many receipts/);
     await db.query("delete from receipt_scans");
+  });
+});
+
+describe("amounts split without a group", () => {
+  let expense: string;
+  let own: string;
+  let ownCode: string;
+
+  const saveOpen = (user: string, places: number[], isNew = true, paidBy = user, currency = "SGD") =>
+    as<{ save_open_expense: string }>(user, "select save_open_expense($1,$2,'Dinner','food',$3,$4,$5,'2026-12-30',$6)",
+      [expense, isNew, places.reduce((a, b) => a + b, 0), currency, paidBy, places]).then((r) => r[0].save_open_expense);
+  const balances = async (user = ANN) =>
+    Object.fromEntries((await as<{ user_id: string; net: number }>(user, "select * from group_balances($1)", [own]))
+      .map((r) => [r.user_id, Number(r.net)]));
+  const join = (user: string) => as(user, "select join_group($1)", [ownCode]);
+
+  beforeEach(async () => {
+    expense = id();
+    own = await saveOpen(ANN, [334, 333, 333]);
+    [{ join_code: ownCode }] = await as<{ join_code: string }>(ANN, "select join_code from groups where id=$1", [own]);
+  });
+
+  it("gives everyone who joins a place at the same price", async () => {
+    expect(await saveOpen(ANN, [334, 333, 333])).toBe(own); // double submit
+    expect(await balances()).toEqual({ [ANN]: 0 });
+    expect(await as(BEN, "select name, kind, payer, total, share from preview_group($1)", [ownCode]))
+      .toEqual([{ name: "Dinner", kind: "expense", payer: "Ann", total: 1000, share: 333 }]);
+    await join(BEN);
+    await join(BEN);
+    expect(await balances()).toEqual({ [ANN]: 333, [BEN]: -333 });
+    await join(CAT);
+    expect(await balances()).toEqual({ [ANN]: 666, [BEN]: -333, [CAT]: -333 });
+    expect((await as(EVE, "select share from preview_group($1)", [ownCode]))[0]).toEqual({ share: null });
+    await expect(join(EVE)).rejects.toThrow(/Every place/);
+    expect(await as(EVE, "select * from expense_places")).toEqual([]);
+    await expect(as(BEN, "delete from expense_places")).rejects.toThrow(/permission denied/);
+  });
+
+  it("keeps places when it is edited, and never drops someone who joined", async () => {
+    await join(BEN);
+    await saveOpen(BEN, [500, 500, 500, 500], false, ANN, "USD");
+    expect((await as<{ currency: string }>(BEN, "select currency from groups where id=$1", [own]))[0].currency).toBe("USD");
+    expect(await balances()).toEqual({ [ANN]: 500, [BEN]: -500 });
+    await join(CAT);
+    await saveOpen(ANN, [400, 400, 400], false, BEN);
+    expect(await balances()).toEqual({ [ANN]: -400, [BEN]: 800, [CAT]: -400 });
+    await expect(saveOpen(ANN, [400, 400], false)).rejects.toThrow(/3 people have already joined/);
+    await expect(saveOpen(EVE, [400, 400, 400], false)).rejects.toThrow(/not a member/);
+  });
+
+  it("becomes an ordinary expense once its shares are set by hand", async () => {
+    await join(BEN);
+    await as(ANN, "select save_expense($1,$2,false,'Dinner','food',1000,'SGD',$3,'exact','2026-12-30',$4)",
+      [own, expense, ANN, split([ANN, 100], [BEN, 900])]);
+    expect(await as(ANN, "select * from expense_places where expense_id=$1", [expense])).toEqual([]);
+    await join(CAT);
+    expect(await balances()).toEqual({ [ANN]: 900, [BEN]: -900, [CAT]: 0 });
+    await expect(saveOpen(ANN, [500, 500], false)).rejects.toThrow(/just changed/);
+  });
+
+  it("lets the owner free a place, but not one that was paid for", async () => {
+    await join(BEN);
+    await expect(as(BEN, "select remove_member($1,$2)", [own, BEN])).rejects.toThrow(/Settle up/);
+    await as(ANN, "select remove_member($1,$2)", [own, BEN]);
+    expect(await balances()).toEqual({ [ANN]: 0, [BEN]: 0 });
+    await join(CAT);
+    await join(BEN); // takes a place again
+    await as(CAT, "select record_settlement($1,$2,$3,$4,100,'SGD','2026-12-30')", [own, id(), CAT, ANN]);
+    await expect(as(ANN, "select remove_member($1,$2)", [own, CAT])).rejects.toThrow(/Settle up/);
+  });
+
+  it("closes open places when whoever paid leaves", async () => {
+    await join(BEN);
+    await as(BEN, "select record_settlement($1,$2,$3,$4,333,'SGD','2026-12-30')", [own, id(), BEN, ANN]);
+    await as(ANN, "select remove_member($1,$2)", [own, ANN]);
+    await expect(join(CAT)).rejects.toThrow(/Every place/);
+    expect(await balances(BEN)).toEqual({ [ANN]: 0, [BEN]: 0 });
+  });
+
+  it("checks the places, and is deleted with its group", async () => {
+    expense = id();
+    await expect(saveOpen(ANN, [1000])).rejects.toThrow(/between 2 and 100/);
+    await expect(saveOpen(ANN, [1000, 0])).rejects.toThrow(/add up/);
+    await expect(saveOpen(ANN, [500, 500], true, BEN)).rejects.toThrow(/no longer in the group/);
+    await join(BEN);
+    await as(ANN, "select delete_group($1)", [own]);
+    expect((await db.query("select 1 from expense_places p join expenses e on e.id = p.expense_id where e.group_id=$1", [own])).rows).toEqual([]);
   });
 });
 

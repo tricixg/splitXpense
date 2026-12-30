@@ -11,7 +11,7 @@ const TABS = [
 ];
 
 /** The main thing to do here, so it stands out: raised in the middle of the tabs on phones, first in the sidebar. */
-const SPLIT = { href: "/receipts/new", section: "/receipts/", label: "Split receipt", icon: "M5.5 3v18l2.2-1.5L9.8 21l2.2-1.5 2.2 1.5 2.1-1.5 2.2 1.5V3zM9 8h6M9 12h6" };
+const NEW = { href: "/expenses/new", label: "New expense", icon: "M12 4.5v15M4.5 12h15" };
 
 /** Main navigation: along the bottom on phones, in the sidebar on wider screens. A page inside a section, such as one group, lights up its tab too. */
 export function TabBar({ requests }: {
@@ -19,8 +19,9 @@ export function TabBar({ requests }: {
   requests: number;
 }) {
   const pathname = usePathname();
-  const current = (href: string, section = `${href}/`) =>
-    href === pathname ? "page" : pathname.startsWith(section) ? "true" : undefined;
+  const current = (href: string) =>
+    href === pathname ? "page"
+      : pathname.startsWith(`${href}/`) || (href === "/groups" && pathname.startsWith("/receipts/")) ? "true" : undefined;
   const tab = ({ href, label, icon }: (typeof TABS)[number]) => (
     <Link key={href} href={href} aria-current={current(href)}>
       <TabIcon path={icon} badge={href === "/friends" ? requests : 0} />
@@ -29,18 +30,18 @@ export function TabBar({ requests }: {
     </Link>
   );
   // In the page twice, with one always hidden, so that the keyboard follows the order on screen.
-  const split = (where: "wide" | "phone") => (
-    <Link href={SPLIT.href} className={`split ${where}`} aria-current={current(SPLIT.href, SPLIT.section)}>
-      <TabIcon path={SPLIT.icon} badge={0} />
-      {SPLIT.label}
+  const newExpense = (where: "wide" | "phone") => (
+    <Link href={NEW.href} className={`split ${where}`} aria-current={current(NEW.href)}>
+      <TabIcon path={NEW.icon} badge={0} />
+      {NEW.label}
     </Link>
   );
   return (
     <nav className="tabbar" aria-label="Main">
       <div>
-        {split("wide")}
+        {newExpense("wide")}
         {TABS.slice(0, 2).map(tab)}
-        {split("phone")}
+        {newExpense("phone")}
         {TABS.slice(2).map(tab)}
       </div>
     </nav>

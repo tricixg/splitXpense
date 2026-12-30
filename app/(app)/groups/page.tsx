@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Groups" };
 
 export default async function GroupsPage() {
   const { rows } = await loadMyGroups("/groups");
-  const groups = rows.filter((g) => g.kind !== "receipt");
-  const receipts = rows.filter((g) => g.kind === "receipt");
+  const groups = rows.filter((g) => g.kind === "group");
+  const single = rows.filter((g) => g.kind !== "group");
 
   return (
     <>
@@ -32,7 +32,7 @@ export default async function GroupsPage() {
       )}
 
       <section className="card">
-        <h2>Join a group or receipt</h2>
+        <h2>Join with a code</h2>
         <ActionForm action={openInvite} submit="Join" busy="Checking…" className="form inline">
           <label>
             <span className="muted">Enter a code or paste an invite link</span>
@@ -41,10 +41,10 @@ export default async function GroupsPage() {
         </ActionForm>
       </section>
 
-      {receipts.length > 0 && (
+      {single.length > 0 && (
         <>
-          <h2>Receipts without a group</h2>
-          <GroupList rows={receipts} className="card list" />
+          <h2>Without a group</h2>
+          <GroupList rows={single} className="card list" />
         </>
       )}
     </>

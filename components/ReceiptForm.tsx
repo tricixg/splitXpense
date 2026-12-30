@@ -23,7 +23,7 @@ const CHARGES = [
 ] as const;
 
 export function ReceiptForm({
-  groupId, baseCurrency, people, viewerId, scanning, existing,
+  groupId, baseCurrency, people, viewerId, scanning, existing, claimers, submit = "Save changes", note,
 }: {
   /** Left out for a receipt of its own. */
   groupId?: string;
@@ -33,12 +33,22 @@ export function ReceiptForm({
   /** Whether photos can be read. */
   scanning: boolean;
   existing?: { id: string; paidBy: string; draft: ReceiptDraft };
+  /** Who can claim items of a new receipt; left out for everyone in the group. */
+  claimers?: string[];
+  submit?: string;
+  /** Under the button: what happens next. */
+  note?: string;
 }) {
-  const [draft, setDraft] = useState<ReceiptDraft>(existing?.draft ?? {
-    title: "", category: "food", currency: baseCurrency, date: "", items: [],
+  const [typedDraft, setDraft] = useState<ReceiptDraft>(existing?.draft ?? {
+    title: "", category: "food", currency: "", date: "", items: [],
     service: "", tax: "", discount: "", rounding: "",
   });
-  const [paidBy, setPaidBy] = useState(existing?.paidBy ?? viewerId);
+  // Until a currency is picked it follows the group, which can change while the form is open.
+  const draft = { ...typedDraft, currency: typedDraft.currency || baseCurrency };
+  const [pickedPayer, setPaidBy] = useState(existing?.paidBy ?? viewerId);
+  const paidBy = people.some((p) => p.user_id === pickedPayer) ? pickedPayer : viewerId;
+  /** With a photo to read, the fields wait for it or for "type the items in". */
+  const [typing, setTyping] = useState(false);
   const [printedTotal, setPrintedTotal] = useState("");
   const [preview, setPreview] = useState("");
   const [scanError, setScanError] = useState("");
@@ -62,6 +72,7 @@ export function ReceiptForm({
   const subtotal = parsed.ok ? parsed.items.reduce((sum, i) => sum + i.amount, 0) : 0;
   const total = parsed.ok ? receiptTotal(subtotal, parsed.charges) : null;
   const printed = printedTotal ? parseAmount(printedTotal, draft.currency) : null;
+  const showFields = Boolean(existing) || !scanning || typing || scanned;
   const typed = draft.items.some((l) => l.name.trim() || l.amount.trim());
 
   function onPhoto(event: React.ChangeEvent<HTMLInputElement>) {
@@ -70,7 +81,6 @@ export function ReceiptForm({
     if (!file || reading) return;
     if (typed && !window.confirm("Replace the items below with the ones in this photo?")) return;
     setScanError("");
-    setScanned(false);
     startReading(async () => {
       let photo;
       try {
@@ -115,6 +125,7 @@ export function ReceiptForm({
           isNew: !existing,
           groupId,
           paidBy,
+          people: claimers,
         });
         if (result?.error) setError(result.error);
       } catch (e) {
@@ -128,14 +139,17 @@ export function ReceiptForm({
     <form method="post" data-ready={ready} className="form" onSubmit={onSubmit}>
       {!existing && scanning && (
         <section className="card scan">
-          <h2>Scan the receipt</h2>
+          <h2>Your receipt</h2>
           <p className="muted">
-            Take a photo of the whole receipt and we’ll fill in the fields for you.
+            Get the whole receipt in the photo. We’ll fill in the items and prices for you to check.
           </p>
           <label className="btn block" aria-disabled={!ready || reading}>
             {reading ? "Reading the receipt…" : preview ? "Use another photo" : "Take or choose a photo"}
             <input type="file" accept="image/*" className="hidden-file" onChange={onPhoto} disabled={!ready || reading} />
           </label>
+          {!showFields && !reading && (
+            <button type="button" className="link" onClick={() => setTyping(true)}>No photo? Type the items in</button>
+          )}
           {scanError && <p className="error" role="alert">{scanError}</p>}
           {scanned && (
             <p className="callout" role="status">
@@ -150,6 +164,7 @@ export function ReceiptForm({
         </section>
       )}
 
+      {showFields && (<>
       <section className="card form">
         <label>
           Where is it from?
@@ -246,8 +261,10 @@ export function ReceiptForm({
 
       {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" className="btn block" disabled={!ready || saving || reading}>
-        {saving ? "Saving…" : existing ? "Save changes" : "Continue to claiming"}
+        {saving ? "Saving…" : submit}
       </button>
+      {note && <p className="muted center">{note}</p>}
+      </>)}
     </form>
   );
 }

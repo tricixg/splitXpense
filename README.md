@@ -5,6 +5,8 @@ Share expenses with friends and see who owes whom.
 - Accounts with an email magic link, a password, or both
 - Join a group by opening an invite link or typing its 8-character code
 - Send friend requests with a friend code or link, then put them in any group without sending an invite
+- One “New expense” page: enter an amount or upload a receipt, for a group (or only some of its people),
+  or without a group, where friends join with a code
 - Split equally, by exact amounts, by percentage or by shares
 - Accommodation split by night: pick it as the category, tap who stayed when, then share each night between whoever was there,
   pay one price per person per night, or split equally. Nights can have their own prices, fees are
@@ -70,6 +72,11 @@ When updating, run new migrations before deploying the code that uses them.
 - A receipt belongs to a group; one split on its own gets a small group of kind `receipt`, so codes,
   balances and payments work the same. Claims are kept apart from the balances until someone finishes
   the receipt, which saves an ordinary expense. Reopening it removes that expense (`lib/receipt.ts`).
+- `receipts.people` is who can claim items; null is everyone in the group. Taking someone out clears
+  their claims.
+- An amount split without a group gets a small group of kind `expense`, with a row in `expense_places`
+  for each share. Joining takes the next open place at its fixed price; until then whoever paid carries
+  it. When every place is taken nobody else can join. Saving other shares by hand ends the places.
 - Receipt photos are made smaller in the browser, sent to Claude to be read and not stored. Each
   person can have 20 read a day, and everyone together 500 (`start_receipt_scan` in the newest
   migration that defines it). Files that aren't JPEG, PNG or WebP inside are refused (`lib/photo-type.ts`).

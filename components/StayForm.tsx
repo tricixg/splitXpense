@@ -29,11 +29,13 @@ const SPLITS: { id: StaySplit; label: string; about: string }[] = [
 ];
 
 export function StayForm({
-  groupId, baseCurrency, people: initialPeople, viewerId, existing, basics, onSwitch,
+  groupId, baseCurrency, people: given, payers, viewerId, existing, basics, onSwitch,
 }: {
   groupId: string;
   baseCurrency: string;
   people: Person[];
+  /** Who can have paid, if not only the people staying. */
+  payers?: Person[];
   viewerId: string;
   existing?: ExistingStay;
   /** What was already typed in the ordinary expense form. */
@@ -41,7 +43,9 @@ export function StayForm({
   /** Called when another category is picked, which goes back to that form. */
   onSwitch?: SwitchCategory;
 }) {
-  const { people, joined } = usePeople(groupId, basics?.people ?? initialPeople);
+  // With `payers`, whoever joins is chosen outside this form.
+  const { people: known, joined } = usePeople(payers ? undefined : groupId, given);
+  const people = payers ? given : known;
   const [description, setDescription] = useState(existing?.description ?? basics?.description ?? "");
   const [amount, setAmount] = useState(existing?.amount ?? basics?.amount ?? "");
   const [currency, setCurrency] = useState(existing?.currency ?? basics?.currency ?? baseCurrency);
@@ -58,10 +62,11 @@ export function StayForm({
       return [p.user_id, Array.from({ length: nights }, (_, i) => !existing || own.includes(i))];
     }))
   );
-  // People who join while the form is open have no nights until someone picks them.
-  const there: Record<string, boolean[]> = Object.fromEntries(
-    people.map((p) => [p.user_id, chosen[p.user_id] ?? Array<boolean>(nights).fill(false)])
-  );
+  // Someone chosen outside this form since it opened is there throughout. Someone who only just
+  // joined has no nights until they are picked. Those left out keep theirs, in case they are back.
+  const there: Record<string, boolean[]> = { ...chosen, ...Object.fromEntries(
+    people.map((p) => [p.user_id, chosen[p.user_id] ?? Array<boolean>(nights).fill(Boolean(payers))])
+  ) };
   const [error, setError] = useState("");
   /** Whether to point out what is missing: only after trying to save. */
   const [tried, setTried] = useState(false);
@@ -206,12 +211,12 @@ export function StayForm({
           <label>
             Paid by
             <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-              {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+              {(payers ?? people).map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
             </select>
           </label>
           {onSwitch && (
             <CategorySelect value={ACCOMMODATION.id} accommodation autoFocus={Boolean(basics)} disabled={pending}
-              onChange={(next) => onSwitch(next, { description, amount, currency, paidBy, date, people })} />
+              onChange={(next) => onSwitch(next, { description, amount, currency, paidBy, date })} />
           )}
         </div>
       </div>
