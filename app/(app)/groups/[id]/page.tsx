@@ -75,7 +75,7 @@ export default async function GroupPage({
 
   return (
     <>
-      <RefreshOnFocus />
+      <RefreshOnFocus seconds={10} />
       <Link href="/groups" className="back">← Groups</Link>
       <div className="head">
         <h1><span aria-hidden>{group.emoji}</span> {group.name}</h1>

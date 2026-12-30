@@ -5,15 +5,17 @@ import { unstable_rethrow } from "next/navigation";
 import { saveExpense } from "@/app/actions";
 import { CategorySelect } from "@/components/CategorySelect";
 import { localToday } from "@/components/DateInput";
+import { JustJoined } from "@/components/JustJoined";
 import type { Basics, SwitchCategory } from "@/components/NewExpense";
 import { ACCOMMODATION } from "@/lib/categories";
 import { OFFLINE_ERROR, SERVER_ERROR } from "@/lib/errors";
 import { CURRENCIES, formatMoney, parseAmount } from "@/lib/money";
+import type { Person } from "@/lib/people";
 import { clearRejected, rejectField, shake } from "@/lib/reject";
 import { computeSplits, type SplitMode } from "@/lib/split";
+import { usePeople } from "@/lib/use-people";
 import { useReady } from "@/lib/use-ready";
 
-type Person = { user_id: string; name: string };
 export type ExpenseDraft = {
   id: string;
   description: string;
@@ -35,7 +37,7 @@ const MODES: { id: SplitMode; label: string }[] = [
 ];
 
 export function ExpenseForm({
-  groupId, baseCurrency, people, viewerId, existing, basics, startCategory, onSwitch,
+  groupId, baseCurrency, people: initialPeople, viewerId, existing, basics, startCategory, onSwitch,
 }: {
   groupId: string;
   /** The group's currency, picked unless the expense was in another one. */
@@ -49,6 +51,7 @@ export function ExpenseForm({
   /** Called when accommodation is picked, which has its own form. */
   onSwitch?: SwitchCategory;
 }) {
+  const { people, joined } = usePeople(groupId, basics?.people ?? initialPeople);
   const [description, setDescription] = useState(existing?.description ?? basics?.description ?? "");
   const [category, setCategory] = useState(existing?.category ?? startCategory ?? "food");
   const [amount, setAmount] = useState(existing?.amount ?? basics?.amount ?? "");
@@ -56,6 +59,7 @@ export function ExpenseForm({
   const [paidBy, setPaidBy] = useState(existing?.paidBy ?? basics?.paidBy ?? viewerId);
   const [mode, setMode] = useState<SplitMode>(existing?.mode ?? "equal");
   const [date, setDate] = useState(existing?.date ?? basics?.date ?? "");
+  /** People who join while the form is open are left out until they are ticked. */
   const [included, setIncluded] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(people.map((p) => [p.user_id, existing ? p.user_id in existing.inputs : true]))
   );
@@ -83,7 +87,7 @@ export function ExpenseForm({
     split?.ok ? split.splits.find((s) => s.user_id === id)?.amount ?? 0 : null;
 
   function changeCategory(next: string) {
-    if (next === ACCOMMODATION.id) onSwitch?.(next, { description, amount, currency, paidBy, date });
+    if (next === ACCOMMODATION.id) onSwitch?.(next, { description, amount, currency, paidBy, date, people });
     else setCategory(next);
   }
 
@@ -197,6 +201,8 @@ export function ExpenseForm({
             </button>
           ))}
         </div>
+        <JustJoined people={joined.filter((p) => (mode === "equal" ? !included[p.user_id] : !inputs[p.user_id]?.trim()))}
+          how={mode === "equal" ? "Tick their name to include them." : "Fill in their share to include them."} />
         <ul className="list split">
           {people.map((p) => {
             const share = shareOf(p.user_id);
@@ -204,7 +210,7 @@ export function ExpenseForm({
               <li key={p.user_id}>
                 <label className="person">
                   {mode === "equal" && (
-                    <input type="checkbox" checked={included[p.user_id]}
+                    <input type="checkbox" checked={included[p.user_id] ?? false}
                       onChange={(e) => setIncluded({ ...included, [p.user_id]: e.target.checked })} />
                   )}
                   <span className="grow">{p.name}</span>

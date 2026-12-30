@@ -4,10 +4,13 @@ import { useState } from "react";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { StayForm } from "@/components/StayForm";
 import { ACCOMMODATION } from "@/lib/categories";
+import type { Person } from "@/lib/people";
 
 /** What both forms ask for, kept when the category switches between them. */
 export type Basics = {
   description: string; amount: string; currency: string; paidBy: string; date: string;
+  /** Includes anyone who joined while the form was open. */
+  people: Person[];
 };
 export type SwitchCategory = (category: string, basics: Basics) => void;
 
@@ -15,7 +18,7 @@ export type SwitchCategory = (category: string, basics: Basics) => void;
 export function NewExpense(props: {
   groupId: string;
   baseCurrency: string;
-  people: { user_id: string; name: string }[];
+  people: Person[];
   viewerId: string;
 }) {
   const [start, setStart] = useState<{ category: string; basics: Basics }>();
