@@ -10,6 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div>
           <Link href="/" className="brand"><Logo /></Link>
           <nav>
+            <Link href="/friends">Friends</Link>
             <Link href="/account">Account</Link>
             <ThemeToggle theme={await getTheme()} />
           </nav>

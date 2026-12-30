@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { deleteConversion, deletePayment } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { AddFriends } from "@/components/AddFriends";
 import { InviteCard } from "@/components/InviteCard";
 import { Net } from "@/components/Net";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
@@ -95,6 +96,7 @@ export default async function GroupPage({
         </div>
       </section>
 
+      {alone && <AddFriends groupId={id} members={members} />}
       {alone && <InviteCard code={group.join_code} groupName={group.name} />}
 
       {receipts.data.length > 0 && (
@@ -230,6 +232,7 @@ export default async function GroupPage({
         </ul>
       </section>
 
+      {!alone && <AddFriends groupId={id} members={members} />}
       {!alone && <InviteCard code={group.join_code} groupName={group.name} />}
     </>
   );

@@ -103,6 +103,13 @@ describe("join codes", () => {
     "rejects %j", (text) => expect(parseJoinCode(text)).toBeNull()
   );
 
+  it("keeps group links and friend links apart", () => {
+    expect(parseJoinCode("https://x.app/friends/ABCD2345", "friends")).toBe("ABCD2345");
+    expect(parseJoinCode("abcd 2345", "friends")).toBe("ABCD2345");
+    expect(parseJoinCode("https://x.app/friends/ABCD2345")).toBeNull();
+    expect(parseJoinCode("https://x.app/join/ABCD2345", "friends")).toBeNull();
+  });
+
   it("formats for reading", () => expect(formatJoinCode("ABCD2345")).toBe("ABCD 2345"));
 });
 

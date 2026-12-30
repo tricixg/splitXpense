@@ -1,9 +1,11 @@
+const LINKS = { join: /\/join\/([^/?#\s]+)/i, friends: /\/friends\/([^/?#\s]+)/i };
+
 /**
- * Finds the group code in whatever someone pasted: the code in any case, with spaces or
- * dashes, or the whole invite link. Returns null if there is no code in it.
+ * Finds the group code (or friend code) in whatever someone pasted: the code in any case, with
+ * spaces or dashes, or the whole link. Returns null if there is no code in it.
  */
-export function parseJoinCode(text: string): string | null {
-  const fromLink = /\/join\/([^/?#\s]+)/i.exec(text)?.[1];
+export function parseJoinCode(text: string, link: keyof typeof LINKS = "join"): string | null {
+  const fromLink = LINKS[link].exec(text)?.[1];
   const code = (fromLink ?? text).replace(/[\s-]/g, "").toUpperCase();
   return /^[2-9A-HJKMNP-Z]{8}$/.test(code) ? code : null;
 }

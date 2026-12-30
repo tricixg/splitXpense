@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { createGroup } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { FriendChoices } from "@/components/AddFriends";
 import { EmojiPicker } from "@/components/EmojiPicker";
+import { fetchFriends } from "@/lib/friends";
 import { CURRENCIES } from "@/lib/money";
 import { requireProfile } from "@/lib/session";
 
@@ -9,6 +11,7 @@ export const metadata: Metadata = { title: "New group" };
 
 export default async function NewGroupPage() {
   await requireProfile("/groups/new");
+  const friends = await fetchFriends();
   return (
     <>
       <h1>New group</h1>
@@ -29,6 +32,12 @@ export default async function NewGroupPage() {
               trip, and convert them to this one when you settle up. It can’t be changed later.
             </small>
           </label>
+          {friends.length > 0 && (
+            <fieldset>
+              <legend>Add friends</legend>
+              <FriendChoices friends={friends} />
+            </fieldset>
+          )}
         </ActionForm>
       </div>
     </>

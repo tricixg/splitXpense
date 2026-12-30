@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { deleteGroup, removeMember, rotateCode, updateGroup } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { AddFriends } from "@/components/AddFriends";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { InviteCard } from "@/components/InviteCard";
 import { loadGroup, nameOf } from "@/lib/groups";
@@ -31,6 +32,7 @@ export default async function GroupSettingsPage({ params }: { params: Promise<{ 
         </section>
       )}
 
+      <AddFriends groupId={id} members={members} />
       <InviteCard code={group.join_code} groupName={group.name} />
       {isOwner && (
         <ActionForm action={rotateCode} submit="Replace code and link" busy="Replacing…" buttonClass="btn ghost"
