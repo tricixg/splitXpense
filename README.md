@@ -47,6 +47,9 @@ Open http://localhost:3000. Emails are not sent; read them at http://127.0.0.1:5
 6. **Vercel:** import this repository and set the variables in `.env.example`. `ANTHROPIC_API_KEY`
    (from https://platform.claude.com) is what reads receipt photos. Without it, people type the items in.
 
+7. **Privacy and terms:** `/privacy` and `/terms` describe this app's own setup. Before running your
+   own copy, check them and set the contact address in `lib/legal.ts` to an inbox you read.
+
 When updating, run new migrations before deploying the code that uses them.
 
 ## How it works

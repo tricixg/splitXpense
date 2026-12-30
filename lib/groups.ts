@@ -17,6 +17,20 @@ export type Member = {
 export const isSettled = (m: Pick<Member, "nets">) =>
   Object.values(m.nets).every((net) => Number(net) === 0);
 
+/** A row of the signed-in user's groups. A receipt split on its own is a small group of kind "receipt". */
+export type GroupRow = {
+  id: string; name: string; emoji: string; currency: string; member_count: number; nets: Record<string, number>;
+  kind: "group" | "receipt"; open_receipts: number;
+};
+
+/** For pages: every group the signed-in user is in, newest first. */
+export async function loadMyGroups(path: string) {
+  const session = await requireProfile(path);
+  const { data, error } = await session.supabase.rpc("my_groups");
+  if (error) throw new Error(error.message);
+  return { ...session, rows: data as GroupRow[] };
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: unknown): value is string =>
   typeof value === "string" && UUID.test(value);

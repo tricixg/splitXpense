@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { createGroup } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { FriendChoices } from "@/components/InvitePeople";
@@ -14,6 +15,7 @@ export default async function NewGroupPage() {
   const { friend: friends } = await fetchFriends();
   return (
     <>
+      <Link href="/groups" className="back">← Groups</Link>
       <h1>New group</h1>
       <div className="card">
         <ActionForm action={createGroup} submit="Create group" busy="Creating…" buttonClass="btn block">

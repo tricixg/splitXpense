@@ -23,7 +23,7 @@ export default async function AddFriendPage({ params }: { params: Promise<{ code
       <div className="card empty">
         <h1>This friend code doesn’t work</h1>
         <p className="muted">
-          It may have a typo or may have been replaced. If it’s the code of a group or receipt, enter it on the home page.
+          It may have a typo or may have been replaced. If it’s the code of a group or receipt, enter it on the Groups page.
         </p>
         <Link href="/friends" className="btn">Go to friends</Link>
       </div>

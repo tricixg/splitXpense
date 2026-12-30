@@ -20,7 +20,7 @@ export function PopupButton({ label, title, buttonClass = "btn", children }: {
         {label}
       </button>
       {/* The content fills the dialog, so a click on the dialog itself is on the backdrop. */}
-      <dialog ref={dialog} className="popup" aria-labelledby={heading}
+      <dialog ref={dialog} className="popup wide" aria-labelledby={heading}
         onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div>
           <div className="head">

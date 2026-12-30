@@ -25,7 +25,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <RefreshOnFocus seconds={finished ? undefined : 5} />
-      <Link href={single ? "/" : `/groups/${group.id}`} className="back">← {single ? "Home" : group.name}</Link>
+      <Link href={single ? "/groups" : `/groups/${group.id}`} className="back">← {single ? "Groups" : group.name}</Link>
       <div className="head">
         <h1>{receipt.title}</h1>
         {!finished && <Link href={`/receipts/${id}/edit`} className="btn ghost">Edit</Link>}
