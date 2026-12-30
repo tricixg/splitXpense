@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import type { ActionResult } from "@/app/actions";
+import { useReady } from "@/lib/use-ready";
 
 type Props = {
   action: (form: FormData) => Promise<ActionResult>;
@@ -24,6 +25,7 @@ export function ActionForm({
   action, submit, busy = "Saving…", values, confirm, buttonClass = "btn", className = "form",
   withId, children,
 }: Props) {
+  const ready = useReady();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<{ error?: string; done?: string }>({});
   const id = useRef<string | null>(null);
@@ -47,11 +49,11 @@ export function ActionForm({
   }
 
   return (
-    <form className={className} onSubmit={onSubmit}>
+    <form method="post" data-ready={ready} className={className} onSubmit={onSubmit}>
       {children}
       {result.error && <p className="error" role="alert">{result.error}</p>}
       {result.done && <p className="done" role="status">{result.done}</p>}
-      <button type="submit" className={buttonClass} disabled={pending}>
+      <button type="submit" className={buttonClass} disabled={!ready || pending}>
         {pending ? busy : submit}
       </button>
     </form>

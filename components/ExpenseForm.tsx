@@ -7,6 +7,7 @@ import { localToday } from "@/components/DateInput";
 import { CATEGORIES } from "@/lib/categories";
 import { formatMoney, parseAmount } from "@/lib/money";
 import { computeSplits, type SplitMode } from "@/lib/split";
+import { useReady } from "@/lib/use-ready";
 
 type Person = { user_id: string; name: string };
 export type ExpenseDraft = {
@@ -48,6 +49,7 @@ export function ExpenseForm({
   );
   const [inputs, setInputs] = useState<Record<string, string>>(existing?.inputs ?? {});
   const [error, setError] = useState("");
+  const ready = useReady();
   const [pending, startTransition] = useTransition();
   const newId = useRef<string | null>(null);
 
@@ -112,7 +114,7 @@ export function ExpenseForm({
   }
 
   return (
-    <form className="card form" onSubmit={onSubmit}>
+    <form method="post" data-ready={ready} className="card form" onSubmit={onSubmit}>
       <label>
         What was it for?
         <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={120}
@@ -181,7 +183,7 @@ export function ExpenseForm({
       </fieldset>
 
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" className="btn block" disabled={pending}>
+      <button type="submit" className="btn block" disabled={!ready || pending}>
         {pending ? "Saving…" : existing ? "Save changes" : "Add expense"}
       </button>
     </form>

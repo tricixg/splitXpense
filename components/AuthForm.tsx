@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useReady } from "@/lib/use-ready";
 
 type Tab = "signin" | "signup";
 type Method = "link" | "password";
@@ -40,6 +41,7 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
   const [password, setPassword] = useState("");
   const [sent, setSent] = useState<Sent | null>(null);
   const [error, setError] = useState(initialError);
+  const ready = useReady();
   const [busy, setBusy] = useState(false);
 
   const callback = (path: string) =>
@@ -114,7 +116,7 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
   }
 
   return (
-    <form className="card form" onSubmit={onSubmit}>
+    <form method="post" data-ready={ready} className="card form" onSubmit={onSubmit}>
       <div className="seg">
         {(["signin", "signup"] as const).map((t) => (
           <button key={t} type="button" aria-pressed={tab === t} onClick={() => { setTab(t); setError(""); }}>
@@ -144,7 +146,7 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
         </label>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" className="btn block" disabled={busy}>
+      <button type="submit" className="btn block" disabled={!ready || busy}>
         {busy ? "One moment…"
           : method === "link" ? "Email me a magic link"
           : tab === "signin" ? "Sign in" : "Create account"}

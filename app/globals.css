@@ -81,6 +81,7 @@ h2 { font-size: 17px; }
 }
 .btn:hover { background: var(--moss); }
 .btn:disabled { opacity: 0.55; cursor: default; }
+form[data-ready="false"] .btn { opacity: 1; } /* page still loading: no flicker */
 .btn.ghost { background: var(--fill); color: var(--ink); }
 .btn.ghost:hover { background: var(--fill-strong); }
 .btn.del { background: rgba(168, 63, 39, 0.1); color: var(--rust); }
