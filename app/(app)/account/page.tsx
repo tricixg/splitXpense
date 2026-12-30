@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { saveName, savePassword, signOut } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { LegalLinks } from "@/components/LegalLinks";
+import { PayLahButton } from "@/components/PayLahButton";
 import { requireProfile } from "@/lib/session";
-
-const PAYLAH_URL = "https://www.dbs.com.sg/personal/mobile/paylink/index.html?tranRef=UUzrfWuACl";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -41,9 +40,7 @@ export default async function AccountPage({
           </label>
         </ActionForm>
       </section>
-      <a className="btn paylah" href={PAYLAH_URL} target="_blank" rel="noopener noreferrer">
-        Buy me a coffee with PayLah!
-      </a>
+      <PayLahButton />
       <ActionForm action={signOut} submit="Sign out" busy="Signing out…" buttonClass="btn ghost" />
       <LegalLinks />
     </>

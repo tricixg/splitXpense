@@ -1,5 +1,5 @@
 /* Same palette and type as sgfinanceplanner, so the two apps look related. */
-/* Light is "Moss". Dark, further down, is "Midnight", turned on in the top bar. */
+/* Light is "Moss". Dark, further down, is "Midnight", turned on with the switch beside the navigation. */
 :root {
   color-scheme: light;
   --ink: #11201a;
@@ -63,13 +63,6 @@ h1 { font: 600 30px/1.2 var(--font-display); overflow-wrap: anywhere; }
 h2 { font-size: 17px; }
 
 /* Layout */
-.topbar { border-bottom: 1px solid var(--line); padding: env(safe-area-inset-top) 16px 0; }
-.topbar > div {
-  max-width: 640px; min-height: 52px; margin: 0 auto;
-  display: flex; align-items: center; justify-content: space-between;
-}
-.topbar a { text-decoration: none; padding: 10px 0; }
-.topbar nav { display: flex; align-items: center; gap: 14px; }
 .theme-toggle { min-height: 44px; border: 0; background: none; color: var(--ink); cursor: pointer; }
 .theme-toggle .track { position: relative; display: flex; gap: 4px; padding: 3px; border-radius: 99px; background: var(--fill-strong); }
 .theme-toggle svg { position: relative; width: 24px; height: 24px; padding: 4px; }
@@ -136,6 +129,15 @@ form[data-ready="false"] .btn { opacity: 1; } /* page still loading: no flicker 
 .btn.block { width: 100%; }
 .link { background: none; border: 0; color: var(--moss); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; padding: 8px 0; }
 .links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; }
+
+/* Popup */
+.popup {
+  width: min(340px, calc(100% - 32px)); margin: auto; border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: var(--card); color: var(--ink);
+}
+.popup::backdrop { background: rgba(0, 0, 0, 0.5); }
+.popup > div { display: grid; gap: 14px; justify-items: center; padding: 24px; text-align: center; }
+.qr { display: block; width: 100%; max-width: 260px; border-radius: var(--r-sm); }
 
 /* Forms */
 .form { display: grid; gap: 16px; }
@@ -276,37 +278,66 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
 }
 
 /* Privacy policy and terms */
+.legal-bar { border-bottom: 1px solid var(--line); padding: env(safe-area-inset-top) 16px 0; }
+.legal-bar .brand { display: block; max-width: 640px; margin: 0 auto; padding: 12px 0; }
 .legal { display: grid; gap: 12px; line-height: 1.6; }
 .legal h2 { margin-top: 14px; }
 .legal ul { display: grid; gap: 8px; padding-left: 20px; }
 .legal-links { font-size: 14px; }
 .legal-links a { display: inline-block; padding: 10px 6px; }
 
-/* Bottom navigation, phones only */
-.tabbar { display: none; }
+/* Navigation: a sidebar, or on phones a top bar with the tabs along the bottom */
+.topbar .brand { padding: 10px 0; text-decoration: none; }
+.tabbar a {
+  color: var(--muted); text-decoration: none; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab-icon { display: grid; place-items: center; transition: background 0.18s, scale 0.15s ease-out; }
+.tabbar a:active .tab-icon { scale: 0.94; }
+.tabbar a[aria-current], .tabbar a:has([data-pending]) { color: var(--moss); font-weight: 600; }
+/* The chosen tab takes over the highlight before its page arrives. */
+.tabbar:has([data-pending]) a:not(:has([data-pending])) { color: var(--muted); font-weight: 400; }
+
+@media (min-width: 641px) {
+  .app { display: grid; grid-template-columns: calc(224px + env(safe-area-inset-left)) minmax(0, 1fr); align-items: start; }
+  .page { width: 100%; }
+  .topbar {
+    position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 20px;
+    padding: 20px 12px calc(16px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    background: var(--card); border-right: 1px solid var(--line);
+  }
+  .topbar .brand, .topbar .theme-toggle { align-self: flex-start; margin-inline: 12px; }
+  .topbar .theme-toggle { margin-top: auto; }
+  .tabbar > div { display: grid; gap: 4px; }
+  .tabbar a {
+    display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px;
+    border-radius: var(--r-sm); font-size: 15px; transition: background 0.18s;
+  }
+  .tabbar a:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
+  .tabbar a:hover { background: var(--fill); }
+  .tabbar a[aria-current], .tabbar a:has([data-pending]) { background: var(--moss-soft); }
+  .tabbar:has([data-pending]) a:not(:has([data-pending])) { background: none; }
+}
+
 @media (max-width: 640px) {
   :root { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
   html:has(.tabbar) { scroll-padding-bottom: calc(var(--tabbar) + 16px); }
-  .topbar nav a { display: none; }
-  .page:has(+ .tabbar) { padding-bottom: calc(24px + var(--tabbar)); }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 52px; padding: env(safe-area-inset-top) 16px 0; border-bottom: 1px solid var(--line);
+  }
+  .app .page { padding-bottom: calc(24px + var(--tabbar)); }
   .tabbar {
-    display: block; position: fixed; inset: auto 0 0; z-index: 10; height: var(--tabbar);
+    position: fixed; inset: auto 0 0; z-index: 10; height: var(--tabbar);
     padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
     background: var(--card); border-top: 1px solid var(--line);
   }
   .tabbar > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 100%; }
-  .tabbar a {
-    display: grid; align-content: center; justify-items: center; gap: 3px;
-    color: var(--muted); font-size: 12px; line-height: 1.2; text-decoration: none; white-space: nowrap;
-    -webkit-tap-highlight-color: transparent;
-  }
+  .tabbar a { display: grid; align-content: center; justify-items: center; gap: 3px; font-size: 12px; line-height: 1.2; }
   .tabbar a:focus-visible { outline-offset: -3px; }
-  .tab-icon { display: grid; place-items: center; width: 56px; height: 30px; border-radius: 99px; transition: background 0.18s, scale 0.15s ease-out; }
-  .tabbar a:active .tab-icon { scale: 0.94; }
-  .tabbar a[aria-current], .tabbar a:has([data-pending]) { color: var(--moss); font-weight: 600; }
+  .tab-icon { width: 56px; height: 30px; border-radius: 99px; }
   .tabbar a[aria-current] .tab-icon, .tab-icon[data-pending] { background: var(--moss-soft); }
-  /* The tapped tab takes over the highlight before its page arrives. */
-  .tabbar:has([data-pending]) a:not(:has([data-pending])) { color: var(--muted); font-weight: 400; }
   .tabbar:has([data-pending]) a:not(:has([data-pending])) .tab-icon { background: none; }
 }
 

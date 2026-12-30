@@ -7,8 +7,8 @@ import { LEGAL_UPDATED } from "@/lib/legal";
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <header className="topbar">
-        <div><Link href="/" className="brand"><Logo /></Link></div>
+      <header className="legal-bar">
+        <Link href="/" className="brand"><Logo /></Link>
       </header>
       <main className="page">
         <article className="legal">
