@@ -16,6 +16,7 @@ import { getSession } from "@/lib/session";
 import { MAX_NIGHTS, parseStay, STAY_SPLITS, stayShares, type Stay, type StayDraft } from "@/lib/stay";
 import { fetchStay } from "@/lib/stays";
 import { SPLIT_MODES, computeSplits, type SplitMode } from "@/lib/split";
+import { setTheme, type Theme } from "@/lib/theme";
 
 export type ActionResult = { error?: string; done?: string } | void;
 
@@ -59,6 +60,11 @@ export async function saveName(form: FormData): Promise<ActionResult> {
   if (form.has("next")) redirect(safeRelativeRedirectPath(text(form, "next")));
   refresh();
   return { done: "Name saved" };
+}
+
+export async function saveTheme(theme: Theme) {
+  await setTheme(theme === "dark" ? "dark" : "light");
+  refresh();
 }
 
 export async function savePassword(form: FormData): Promise<ActionResult> {

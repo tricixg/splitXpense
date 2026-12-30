@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
+import { Logo } from "@/components/Logo";
 import { safeRelativeRedirectPath } from "@/lib/auth/safe-redirect";
 import { getSession } from "@/lib/session";
 
@@ -17,7 +18,7 @@ export default async function LoginPage({
 
   return (
     <main className="narrow">
-      <h1 className="brand big">SplitXpense</h1>
+      <h1 className="brand big"><Logo /></h1>
       <p className="muted center">Share expenses with friends and see who owes whom.</p>
       {next.startsWith("/join/") && (
         <p className="callout">🎉 You have been invited to a group. Sign in or create an account to join it.</p>

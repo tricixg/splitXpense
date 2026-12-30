@@ -1,5 +1,7 @@
 /* Same palette and type as sgfinanceplanner, so the two apps look related. */
+/* Light is "Moss". Dark, further down, is "Midnight", turned on in the top bar. */
 :root {
+  color-scheme: light;
   --ink: #11201a;
   --paper: #f4f1e8;
   --card: #fffdf6;
@@ -10,10 +12,37 @@
   --muted: #6b644e;
   --fill: rgba(17, 32, 26, 0.06);
   --fill-strong: rgba(17, 32, 26, 0.11);
+  --rust-soft: rgba(168, 63, 39, 0.1);
+  --on-rust: #fff;
+  --field: #fff;
+  --placeholder: #8b8471;
+  --raised: var(--card);
+  --seam: rgba(255, 255, 255, 0.25);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%2311201a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 5.5 3.5-3.5 3.5 3.5m0 5-3.5 3.5-3.5-3.5'/%3E%3C/svg%3E");
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --r-sm: 10px;
   --r-lg: 18px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #eef2ec;
+  --paper: #11181a;
+  --card: #1b2427;
+  --moss: #8ed4a9;
+  --moss-soft: #24392f;
+  --rust: #ff957b;
+  --line: #303c40;
+  --muted: #a0adab;
+  --fill: rgba(238, 242, 236, 0.07);
+  --fill-strong: rgba(238, 242, 236, 0.13);
+  --rust-soft: rgba(255, 149, 123, 0.12);
+  --on-rust: #11181a;
+  --field: #141c1e;
+  --placeholder: #83918f;
+  --raised: #3a484d;
+  --seam: rgba(17, 24, 26, 0.3);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%23eef2ec' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 5.5 3.5-3.5 3.5 3.5m0 5-3.5 3.5-3.5-3.5'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -40,8 +69,19 @@ h2 { font-size: 17px; }
   display: flex; align-items: center; justify-content: space-between;
 }
 .topbar a { text-decoration: none; padding: 10px 0; }
+.topbar nav { display: flex; align-items: center; gap: 14px; }
+.theme-toggle { min-height: 44px; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.theme-toggle .track { position: relative; display: flex; gap: 4px; padding: 3px; border-radius: 99px; background: var(--fill-strong); }
+.theme-toggle svg { position: relative; width: 24px; height: 24px; padding: 4px; }
+.theme-toggle .knob {
+  position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--raised); box-shadow: 0 1px 3px rgba(17, 32, 26, 0.25); transition: translate 0.2s ease-out;
+}
+.theme-toggle[aria-checked="true"] .knob { translate: 28px 0; }
 .brand { font: 700 20px/1.2 var(--font-display); color: var(--ink); }
 .brand.big { font-size: 36px; text-align: center; }
+.logo { display: block; width: auto; max-width: 100%; height: 27px; }
+.big .logo { height: 54px; margin: 0 auto; }
 .page, .narrow { margin: 0 auto; padding: 24px 16px calc(48px + env(safe-area-inset-bottom)); display: grid; gap: 16px; }
 .page { max-width: 672px; }
 .narrow { max-width: 432px; padding-top: 12vh; }
@@ -87,8 +127,8 @@ h2 { font-size: 17px; }
 form[data-ready="false"] .btn { opacity: 1; } /* page still loading: no flicker */
 .btn.ghost { background: var(--fill); color: var(--ink); }
 .btn.ghost:hover { background: var(--fill-strong); }
-.btn.del { background: rgba(168, 63, 39, 0.1); color: var(--rust); }
-.btn.del:hover { background: var(--rust); color: #fff; }
+.btn.del { background: var(--rust-soft); color: var(--rust); }
+.btn.del:hover { background: var(--rust); color: var(--on-rust); }
 .btn.paylah { justify-self: start; }
 .btn.sm { min-height: 36px; padding: 6px 12px; font-size: 13px; }
 .btn.block { width: 100%; }
@@ -104,7 +144,7 @@ fieldset { border: 0; min-width: 0; display: grid; gap: 10px; }
 legend { margin-bottom: 6px; }
 input:not([type="radio"], [type="checkbox"]), select {
   display: block; width: 100%; min-width: 0; min-height: 46px; margin-top: 6px; padding: 10px 12px;
-  border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--field); color: var(--ink);
   font: 400 16px/1.3 var(--font-sans);
 }
 /* iOS sizes native date fields and selects itself, ignoring our width and height. Draw them like the other fields. */
@@ -112,11 +152,11 @@ input[type="date"], select { -webkit-appearance: none; appearance: none; height:
 input[type="date"]::-webkit-date-and-time-value { margin: 0; line-height: 24px; text-align: left; }
 select {
   padding-right: 24px; text-overflow: ellipsis;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%2311201a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 5.5 3.5-3.5 3.5 3.5m0 5-3.5 3.5-3.5-3.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+  background: var(--field) var(--chevron) no-repeat right 10px center;
 }
 input[hidden] { display: none !important; }
 input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--rust); box-shadow: 0 0 0 1px var(--rust); }
-input::placeholder { color: #8b8471; }
+input::placeholder { color: var(--placeholder); }
 input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--moss); }
 .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .form.inline { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
@@ -130,7 +170,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--moss); }
   transition: scale 0.15s ease-out;
 }
 .seg button:active { scale: 0.97; }
-.seg [aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(17, 32, 26, 0.18); }
+.seg [aria-pressed="true"] { background: var(--raised); box-shadow: 0 1px 3px rgba(17, 32, 26, 0.18); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { position: relative; }
 .chip input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
@@ -176,7 +216,7 @@ ul.card.list { padding-block: 6px; }
 .acting { display: block; margin-top: 12px; }
 .claim { display: grid; gap: 8px; padding: 12px 0; }
 .tag { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 8px; border-radius: 99px; background: var(--moss-soft); color: var(--moss); }
-.tag.open { background: rgba(168, 63, 39, 0.1); color: var(--rust); }
+.tag.open { background: var(--rust-soft); color: var(--rust); }
 .stepper { display: flex; align-items: center; gap: 6px; flex: none; }
 .stepper .btn { min-width: 40px; min-height: 40px; }
 .stepper input:not([type="file"]) { width: 58px; min-height: 40px; margin: 0; padding: 6px; text-align: center; }
@@ -190,7 +230,7 @@ details[open] summary .num::after { content: "▴"; }
 
 /* Accommodation */
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.stepper.field { justify-content: space-between; margin-top: 6px; min-height: 46px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; }
+.stepper.field { justify-content: space-between; margin-top: 6px; min-height: 46px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--field); }
 .stepper.field button { width: 44px; height: 44px; border: 0; background: none; color: var(--ink); font-size: 22px; cursor: pointer; transition: scale 0.15s ease-out; }
 .stepper.field button:active:not(:disabled) { scale: 0.97; }
 .stepper.field button:disabled { opacity: 0.35; cursor: default; }
@@ -210,8 +250,8 @@ details[open] summary .num::after { content: "▴"; }
 .nights td button[aria-pressed="true"]:active:not(:disabled) { background-color: var(--ink); }
 .nights td button.from { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .nights td button.to { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.nights td button.from { box-shadow: inset 1px 0 rgba(255, 255, 255, 0.25); }
-.warn { background: rgba(168, 63, 39, 0.1); color: var(--rust); border-radius: var(--r-sm); padding: 10px 12px; font-size: 14px; }
+.nights td button.from { box-shadow: inset 1px 0 var(--seam); }
+.warn { background: var(--rust-soft); color: var(--rust); border-radius: var(--r-sm); padding: 10px 12px; font-size: 14px; }
 .option { display: flex; align-items: center; gap: 12px; padding: 12px 0; font-size: 15px; font-weight: 400; cursor: pointer; }
 fieldset.card { gap: 0; }
 fieldset .option + .option, fieldset .list + .option, fieldset .muted + .option { border-top: 1px solid var(--line); }
