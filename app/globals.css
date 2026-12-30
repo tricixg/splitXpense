@@ -14,6 +14,8 @@
   --fill-strong: rgba(17, 32, 26, 0.11);
   --rust-soft: rgba(168, 63, 39, 0.1);
   --on-rust: #fff;
+  --split: #15803d;
+  --on-split: #fff;
   --field: #fff;
   --placeholder: #8b8471;
   --raised: var(--card);
@@ -38,6 +40,8 @@
   --fill-strong: rgba(238, 242, 236, 0.13);
   --rust-soft: rgba(255, 149, 123, 0.12);
   --on-rust: #11181a;
+  --split: #4ccb7f;
+  --on-split: #11181a;
   --field: #141c1e;
   --placeholder: #83918f;
   --raised: #3a484d;
@@ -305,15 +309,19 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
 }
 .tab-icon { position: relative; display: grid; place-items: center; transition: background 0.18s, scale 0.15s ease-out; }
 .tabbar a:active .tab-icon { scale: 0.94; }
-.tabbar a[aria-current], .tabbar a:has([data-pending]) { color: var(--moss); font-weight: 600; }
+.tabbar a[aria-current]:not(.split), .tabbar a:has([data-pending]):not(.split) { color: var(--moss); font-weight: 600; }
 /* The chosen tab takes over the highlight before its page arrives. */
-.tabbar:has([data-pending]) a:not(:has([data-pending])) { color: var(--muted); font-weight: 400; }
+.tabbar:has([data-pending]) a:not(.split, :has([data-pending])) { color: var(--muted); font-weight: 400; }
+
+/* Split receipt keeps its colour whichever tab is chosen, and gets a ring when it is the one. */
+.tabbar .split { font-weight: 700; }
+.split[aria-current], .split:has([data-pending]) { --ring: 0 0 0 3px var(--moss-soft), 0 0 0 5px var(--split); }
 
 @media (min-width: 641px) {
   .app { display: grid; grid-template-columns: calc(224px + env(safe-area-inset-left)) minmax(0, 1fr); align-items: start; }
   .page { width: 100%; }
   .topbar {
-    position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
+    position: sticky; top: 0; z-index: 2; height: 100vh; height: 100dvh;
     display: flex; flex-direction: column; gap: 20px;
     padding: 20px 12px calc(16px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
     background: var(--card); border-right: 1px solid var(--line);
@@ -327,8 +335,24 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
   }
   .tabbar a:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
   .tabbar a:hover { background: var(--fill); }
-  .tabbar a[aria-current], .tabbar a:has([data-pending]) { background: var(--moss-soft); }
-  .tabbar:has([data-pending]) a:not(:has([data-pending])) { background: none; }
+  .tabbar a[aria-current]:not(.split), .tabbar a:has([data-pending]):not(.split) { background: var(--moss-soft); }
+  .tabbar:has([data-pending]) a:not(.split, :has([data-pending])) { background: none; }
+  .tabbar .phone { display: none; }
+  /* Reaches past the edge of the sidebar, but stays clear of the page's own padding. */
+  .tabbar .split {
+    flex-direction: row-reverse; justify-content: space-between; width: calc(100% + 26px); min-height: 60px;
+    margin-bottom: 12px; padding: 6px 6px 6px 18px; border-radius: 99px; background: var(--split); color: var(--on-split);
+    font-size: 17px; box-shadow: var(--ring, 0 0 0 0 transparent), 0 4px 12px rgba(17, 32, 26, 0.28);
+  }
+  .tabbar .split:hover { background: color-mix(in srgb, var(--split) 88%, var(--ink)); }
+  .tabbar .split:focus-visible { outline-offset: 3px; border-radius: 99px; }
+  .split .tab-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--on-split); color: var(--split); }
+  .split svg { width: 28px; height: 28px; }
+}
+/* Too short for the whole sidebar: it scrolls, which cuts off anything past its edge. */
+@media (min-width: 641px) and (max-height: 480px) {
+  .topbar { overflow-y: auto; }
+  .tabbar .split { width: 100%; }
 }
 
 /* Home: one column, or two where there is room beside the sidebar */
@@ -341,23 +365,32 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
 
 @media (max-width: 640px) {
   :root { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
-  html:has(.tabbar) { scroll-padding-bottom: calc(var(--tabbar) + 16px); }
+  html:has(.tabbar) { scroll-padding-bottom: calc(var(--tabbar) + 40px); }
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
     min-height: 52px; padding: env(safe-area-inset-top) 16px 0; border-bottom: 1px solid var(--line);
   }
-  .app .page { padding-bottom: calc(24px + var(--tabbar)); }
+  .app .page { padding-bottom: calc(48px + var(--tabbar)); }
   .tabbar {
     position: fixed; inset: auto 0 0; z-index: 10; height: var(--tabbar);
     padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
     background: var(--card); border-top: 1px solid var(--line);
   }
-  .tabbar > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 100%; }
+  .tabbar > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(78px, 1fr) repeat(2, minmax(0, 1fr)); height: 100%; }
   .tabbar a { display: grid; align-content: center; justify-items: center; gap: 3px; font-size: 12px; line-height: 1.2; }
   .tabbar a:focus-visible { outline-offset: -3px; }
   .tab-icon { width: 56px; height: 30px; border-radius: 99px; }
-  .tabbar a[aria-current] .tab-icon, .tab-icon[data-pending] { background: var(--moss-soft); }
-  .tabbar:has([data-pending]) a:not(:has([data-pending])) .tab-icon { background: none; }
+  .tabbar a[aria-current]:not(.split) .tab-icon, .tab-icon[data-pending] { background: var(--moss-soft); }
+  .tabbar:has([data-pending]) a:not(.split, :has([data-pending])) .tab-icon { background: none; }
+  .tabbar .wide { display: none; }
+  .tabbar .split { position: relative; align-content: end; padding-bottom: 6px; color: var(--split); white-space: nowrap; }
+  .tabbar .split .tab-icon {
+    position: absolute; top: -32px; left: calc(50% - 34px); width: 68px; height: 68px;
+    border: 4px solid var(--card); border-radius: 50%; background: var(--split); color: var(--on-split);
+    box-shadow: var(--ring, 0 0 0 0 transparent), 0 4px 12px rgba(17, 32, 26, 0.28);
+  }
+  .split[aria-current], .split:has([data-pending]) { --ring: 0 0 0 2px var(--split); } /* the border is the gap */
+  .split svg { width: 30px; height: 30px; }
 }
 
 /* Motion. Only transform, scale and opacity move, so nothing around them is laid out again. */
