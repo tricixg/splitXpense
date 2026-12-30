@@ -38,6 +38,10 @@ export default async function AccountPage({
           </label>
         </ActionForm>
       </section>
+      {/* A plain link: Buy Me a Coffee's script uses document.write and is blocked by our CSP. */}
+      <a className="btn coffee" href="https://www.buymeacoffee.com/tricixg" target="_blank" rel="noopener noreferrer">
+        <span aria-hidden="true">☕</span> Buy me a coffee
+      </a>
       <ActionForm action={signOut} submit="Sign out" busy="Signing out…" buttonClass="btn ghost" />
     </>
   );
