@@ -33,7 +33,7 @@ export async function InvitePeople({ group, members, name = group.name, note = "
   buttonClass?: string;
 }) {
   const inGroup = new Set(members.filter((m) => m.active).map((m) => m.user_id));
-  const friends = await fetchFriends();
+  const { friend: friends } = await fetchFriends();
   const others = friends.filter((f) => !inGroup.has(f.user_id));
   return (
     <PopupButton label="Invite people" title="Invite people" buttonClass={buttonClass}>

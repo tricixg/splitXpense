@@ -4,7 +4,7 @@ Share expenses with friends and see who owes whom.
 
 - Accounts with an email magic link, a password, or both
 - Join a group by opening an invite link or typing its 8-character code
-- Add friends with a friend code or link, then put them in any group without sending an invite
+- Send friend requests with a friend code or link, then put them in any group without sending an invite
 - Split equally, by exact amounts, by percentage or by shares
 - Accommodation split by night: pick it as the category, tap who stayed when, then share each night between whoever was there,
   pay one price per person per night, or split equally. Nights can have their own prices, fees are
@@ -59,8 +59,7 @@ When updating, run new migrations before deploying the code that uses them.
 - Browsers can read only their own groups (row level security) and cannot write to tables. Every
   change goes through a SQL function that checks membership and locks the group
   (`supabase/migrations`), called from `app/actions.ts`.
-- Using someone's friend code makes both people friends straight away, and friends can add each other to
-  groups. Codes can be replaced, and removing a friend leaves shared groups as they are.
+- Using someone's friend code sends them a request. Once they accept, both can add each other to groups. Codes can be replaced, and removing a friend leaves shared groups as they are.
 - Accommodation is an ordinary expense plus a row in `stays` and the nights of each guest. Shares are
   worked out again on every change (`lib/stay.ts`), and a change based on outdated nights is refused.
 - A receipt belongs to a group; one split on its own gets a small group of kind `receipt`, so codes,

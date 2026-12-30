@@ -516,9 +516,12 @@ describe("stays", () => {
 describe("friends", () => {
   const friendCode = async (user: string) =>
     (await as<{ code: string }>(user, "select my_friend_code() as code"))[0].code;
-  const befriend = async (user: string, owner: string) => as(user, "select add_friend($1)", [await friendCode(owner)]);
+  const ask = async (user: string, owner: string) => as(user, "select request_friend($1)", [await friendCode(owner)]);
+  const accept = (user: string, from: string) => as(user, "select accept_friend($1)", [from]);
+  const befriend = async (user: string, owner: string) => { await ask(user, owner); await accept(owner, user); };
   const friendsOf = async (user: string) =>
-    (await as<{ user_id: string }>(user, "select * from my_friends()")).map((f) => f.user_id);
+    Object.fromEntries((await as<{ user_id: string; status: string }>(user, "select * from my_friends()"))
+      .map((f) => [f.user_id, f.status]));
   const add = (user: string, ...users: string[]) =>
     as(user, "select add_friends_to_group($1,$2)", [group, users]);
   const memberIds = async () =>
@@ -527,25 +530,50 @@ describe("friends", () => {
 
   beforeEach(async () => { await db.exec("delete from friendships; delete from friend_codes"); });
 
-  it("makes both people friends with a code that stays the same", async () => {
+  it("sends a request with a code that stays the same, and makes friends once accepted", async () => {
     const annCode = await friendCode(ANN);
     expect(annCode).toMatch(/^[2-9A-HJKMNP-Z]{8}$/);
     expect(await friendCode(ANN)).toBe(annCode);
     expect(await as(EVE, "select * from preview_friend($1)", [annCode]))
-      .toEqual([{ display_name: "Ann", is_me: false, already_friend: false }]);
-    await as(EVE, "select add_friend($1)", [annCode.toLowerCase()]);
-    await befriend(ANN, EVE); // the other way round changes nothing
-    expect(await friendsOf(ANN)).toEqual([EVE]);
-    expect(await friendsOf(EVE)).toEqual([ANN]);
-    expect(await as(EVE, "select * from preview_friend($1)", [annCode])).toMatchObject([{ already_friend: true }]);
+      .toEqual([{ display_name: "Ann", status: "none" }]);
+    await as(EVE, "select request_friend($1)", [annCode.toLowerCase()]);
+    await ask(EVE, ANN); // asking twice is not accepting
+    expect(await friendsOf(ANN)).toEqual({ [EVE]: "received" });
+    expect(await friendsOf(EVE)).toEqual({ [ANN]: "sent" });
+    expect(await as(EVE, "select * from preview_friend($1)", [annCode])).toMatchObject([{ status: "sent" }]);
+    await accept(ANN, EVE);
+    await accept(ANN, EVE); // twice does no harm
+    expect(await friendsOf(ANN)).toEqual({ [EVE]: "friend" });
+    expect(await friendsOf(EVE)).toEqual({ [ANN]: "friend" });
+    await ask(EVE, ANN);
+    expect(await friendsOf(EVE)).toEqual({ [ANN]: "friend" });
+  });
+
+  it("lets only the person who was asked accept, and nobody be added before that", async () => {
+    await ask(BEN, EVE);
+    await expect(accept(BEN, EVE)).rejects.toThrow(/withdrawn/);
+    await expect(accept(ANN, BEN)).rejects.toThrow(/withdrawn/);
+    await expect(accept(BEN, BEN)).rejects.toThrow(/withdrawn/);
+    await expect(add(BEN, EVE)).rejects.toThrow(/friends list/);
+    await expect(as(BEN, "select create_group('New','🏝️','SGD',$1)", [[EVE]])).rejects.toThrow(/friends list/);
+    // Declined, or withdrawn: nothing is left to accept.
+    await as(EVE, "select remove_friend($1)", [BEN]);
+    await expect(accept(EVE, BEN)).rejects.toThrow(/withdrawn/);
+    expect(await friendsOf(BEN)).toEqual({});
+  });
+
+  it("makes friends of two people who ask each other", async () => {
+    await ask(BEN, EVE);
+    await ask(EVE, BEN);
+    expect(await friendsOf(BEN)).toEqual({ [EVE]: "friend" });
   });
 
   it("refuses your own code, wrong codes and replaced codes", async () => {
     const old = await friendCode(ANN);
-    await expect(as(ANN, "select add_friend($1)", [old])).rejects.toThrow(/your own/);
+    await expect(as(ANN, "select request_friend($1)", [old])).rejects.toThrow(/your own/);
     await as(ANN, "select rotate_friend_code()");
     expect(await friendCode(ANN)).not.toBe(old);
-    await expect(as(EVE, "select add_friend($1)", [old])).rejects.toThrow(/does not match/);
+    await expect(as(EVE, "select request_friend($1)", [old])).rejects.toThrow(/does not match/);
     expect(await as(EVE, "select * from preview_friend($1)", [old])).toEqual([]);
   });
 
@@ -574,7 +602,7 @@ describe("friends", () => {
     await expect(add(EVE, BEN)).rejects.toThrow(/not a member/);
     expect(await memberIds()).toEqual([ANN, BEN, CAT]);
     await as(EVE, "select remove_friend($1)", [BEN]);
-    expect(await friendsOf(BEN)).toEqual([]);
+    expect(await friendsOf(BEN)).toEqual({});
     await expect(add(BEN, EVE)).rejects.toThrow(/friends list/);
   });
 
@@ -592,14 +620,14 @@ describe("friends", () => {
 
   it("keeps codes and friendships private", async () => {
     await befriend(BEN, EVE);
-    expect(await friendsOf(ANN)).toEqual([]);
+    expect(await friendsOf(ANN)).toEqual({});
     for (const table of ["friend_codes", "friendships"]) {
       await expect(as(EVE, `select * from ${table}`), table).rejects.toThrow(/permission denied/);
       await expect(as(EVE, `delete from ${table}`), table).rejects.toThrow(/permission denied/);
     }
     for (const call of [
-      "my_friend_code()", "rotate_friend_code()", "my_friends()", "preview_friend('x')", "add_friend('x')",
-      "remove_friend(null)", "add_friends_to_group(null,'{}')", "create_group('x','x','SGD','{}')",
+      "my_friend_code()", "rotate_friend_code()", "my_friends()", "preview_friend('x')", "request_friend('x')",
+      "accept_friend(null)", "remove_friend(null)", "add_friends_to_group(null,'{}')", "create_group('x','x','SGD','{}')",
     ]) {
       await expect(as(null, `select ${call}`), call).rejects.toThrow(/permission denied/);
     }

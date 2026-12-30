@@ -71,6 +71,12 @@ h3 { font-size: 15px; }
 }
 .topbar a { text-decoration: none; padding: 10px 0; }
 .topbar nav { display: flex; align-items: center; gap: 14px; }
+.topbar nav a { position: relative; }
+/* In the corner of the link, so the bar doesn't get wider. */
+.badge {
+  position: absolute; top: 2px; right: -9px; min-width: 16px; padding: 0 4px; border-radius: 99px;
+  background: var(--rust); color: var(--on-rust); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center;
+}
 .theme-toggle { min-height: 44px; border: 0; background: none; color: var(--ink); cursor: pointer; }
 .theme-toggle .track { position: relative; display: flex; gap: 4px; padding: 3px; border-radius: 99px; background: var(--fill-strong); }
 .theme-toggle svg { position: relative; width: 24px; height: 24px; padding: 4px; }

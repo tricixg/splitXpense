@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { safeRelativeRedirectPath } from "@/lib/auth/safe-redirect";
 import { GROUP_EMOJIS, isCategory } from "@/lib/categories";
@@ -160,12 +160,21 @@ export async function openFriendCode(form: FormData): Promise<ActionResult> {
   redirect(`/friends/${code}`);
 }
 
-export async function addFriend(form: FormData): Promise<ActionResult> {
-  const result = await call("add_friend", { p_code: text(form, "code") });
+/** Sends a request, or accepts the one its owner already sent. */
+export async function requestFriend(form: FormData): Promise<ActionResult> {
+  const result = await call("request_friend", { p_code: text(form, "code") });
   if (result.error) return { error: result.error };
+  revalidatePath("/", "layout"); // the number of requests in the top bar
   redirect("/friends");
 }
 
+export async function acceptFriend(form: FormData): Promise<ActionResult> {
+  const result = await call("accept_friend", { p_user: text(form, "user") });
+  if (result.error) return { error: result.error };
+  refresh();
+}
+
+/** Also declines a request, or withdraws one. */
 export async function removeFriend(form: FormData): Promise<ActionResult> {
   const result = await call("remove_friend", { p_user: text(form, "user") });
   if (result.error) return { error: result.error };

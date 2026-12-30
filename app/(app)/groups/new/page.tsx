@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "New group" };
 
 export default async function NewGroupPage() {
   await requireProfile("/groups/new");
-  const friends = await fetchFriends();
+  const { friend: friends } = await fetchFriends();
   return (
     <>
       <h1>New group</h1>

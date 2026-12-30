@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { openFriendCode, removeFriend, rotateFriendCode } from "@/app/actions";
+import { acceptFriend, openFriendCode, removeFriend, rotateFriendCode } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { ShareCode } from "@/components/ShareCode";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Friends" };
 
 export default async function FriendsPage() {
   const { supabase, displayName } = await requireProfile("/friends");
-  const [code, friends] = await Promise.all([supabase.rpc("my_friend_code"), fetchFriends()]);
+  const [code, { friend: friends, sent, received }] = await Promise.all([supabase.rpc("my_friend_code"), fetchFriends()]);
   if (code.error) throw new Error(code.error.message);
 
   return (
@@ -18,9 +18,26 @@ export default async function FriendsPage() {
       <RefreshOnFocus />
       <h1>Friends</h1>
 
+      {received.length > 0 && (
+        <section className="card">
+          <h2>Friend requests</h2>
+          <ul className="list">
+            {received.map((f) => (
+              <li key={f.user_id} className="item">
+                <span className="grow">{f.display_name}</span>
+                <ActionForm action={removeFriend} submit="Decline" busy="…" className="" buttonClass="btn ghost sm"
+                  values={{ user: f.user_id }} />
+                <ActionForm action={acceptFriend} submit="Accept" busy="…" className="" buttonClass="btn sm"
+                  values={{ user: f.user_id }} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <ShareCode code={code.data as string} path="/friends" title="Your friend code" button="Share friend link"
         text={`Add ${displayName} as a friend on SplitXpense`}
-        note="Anyone who uses it becomes your friend. Friends can add each other to groups." />
+        note="Friends use it to send you a request. Once you accept, you can add each other to groups." />
 
       <section className="card">
         <h2>Add a friend</h2>
@@ -42,13 +59,28 @@ export default async function FriendsPage() {
               <li key={f.user_id} className="item">
                 <span className="grow">{f.display_name}</span>
                 <ActionForm action={removeFriend} submit="Remove" busy="…" className="" buttonClass="btn ghost sm"
-                  confirm={`Remove ${f.display_name} from your friends? You both stay in the groups you share. If they still have your code they can add you again, unless you replace it.`}
+                  confirm={`Remove ${f.display_name} from your friends? You both stay in the groups you share. If they still have your code they can ask again, unless you replace it.`}
                   values={{ user: f.user_id }} />
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {sent.length > 0 && (
+        <section className="card">
+          <h2>Waiting for an answer</h2>
+          <ul className="list">
+            {sent.map((f) => (
+              <li key={f.user_id} className="item">
+                <span className="grow">{f.display_name}</span>
+                <ActionForm action={removeFriend} submit="Cancel" busy="…" className="" buttonClass="btn ghost sm"
+                  values={{ user: f.user_id }} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <ActionForm action={rotateFriendCode} submit="Replace my code and link" busy="Replacing…" buttonClass="btn ghost"
         confirm="Create a new friend code? The current code and link will stop working. Your friends stay." />

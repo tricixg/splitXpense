@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { addFriend } from "@/app/actions";
+import { requestFriend } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { parseJoinCode } from "@/lib/join-code";
 import { requireProfile } from "@/lib/session";
@@ -13,7 +13,7 @@ export default async function AddFriendPage({ params }: { params: Promise<{ code
   const { supabase } = await requireProfile(`/friends/${encodeURIComponent(raw)}`);
   const { data, error } = code
     ? await supabase.rpc("preview_friend", { p_code: code }).maybeSingle<{
-        display_name: string; is_me: boolean; already_friend: boolean;
+        display_name: string; status: "me" | "friend" | "sent" | "received" | "none";
       }>()
     : { data: null, error: null };
   if (error) throw new Error(error.message);
@@ -29,23 +29,30 @@ export default async function AddFriendPage({ params }: { params: Promise<{ code
       </div>
     );
   }
-  if (data.is_me || data.already_friend) {
+  const name = data.display_name;
+  const settled = {
+    me: ["This is your own code", "Share it with friends so they can add you."],
+    friend: [`You and ${name} are friends`, "You can add each other to groups."],
+    sent: [`You’ve asked ${name}`, "You’ll be friends once they accept on their Friends page."],
+  };
+  if (data.status in settled) {
+    const [title, line] = settled[data.status as keyof typeof settled];
     return (
       <div className="card empty">
-        <h1>{data.is_me ? "This is your own code" : `You and ${data.display_name} are friends`}</h1>
-        <p className="muted">
-          {data.is_me ? "Share it with friends so they can add you." : "You can add each other to groups."}
-        </p>
+        <h1>{title}</h1>
+        <p className="muted">{line}</p>
         <Link href="/friends" className="btn">Go to friends</Link>
       </div>
     );
   }
+  const received = data.status === "received";
   return (
     <div className="card empty">
       <p className="huge" aria-hidden>👋</p>
-      <h1>{data.display_name}</h1>
-      <p className="muted">Once you’re friends, you can add each other to groups.</p>
-      <ActionForm action={addFriend} submit="Add friend" busy="Adding…" values={{ code }} />
+      <h1>{name}</h1>
+      <p className="muted">{received ? `${name} asked to be your friend.` : `${name} has to accept your request.`} Friends can add each other to groups.</p>
+      <ActionForm action={requestFriend} submit={received ? "Accept request" : "Send friend request"}
+        busy="One moment…" values={{ code }} />
     </div>
   );
 }
