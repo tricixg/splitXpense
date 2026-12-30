@@ -130,6 +130,15 @@ form[data-ready="false"] .btn { opacity: 1; } /* page still loading: no flicker 
 .link { background: none; border: 0; color: var(--moss); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; padding: 8px 0; }
 .links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; }
 
+/* Popup */
+.popup {
+  width: min(340px, calc(100% - 32px)); margin: auto; border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: var(--card); color: var(--ink);
+}
+.popup::backdrop { background: rgba(0, 0, 0, 0.5); }
+.popup > div { display: grid; gap: 14px; justify-items: center; padding: 24px; text-align: center; }
+.qr { display: block; width: 100%; max-width: 260px; border-radius: var(--r-sm); }
+
 /* Forms */
 .form { display: grid; gap: 16px; }
 .form > .btn:not(.block) { justify-self: start; }
