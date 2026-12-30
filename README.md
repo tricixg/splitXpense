@@ -5,7 +5,7 @@ Share expenses with friends and see who owes whom.
 - Accounts with an email magic link, a password, or both
 - Join a group by opening an invite link or typing its 8-character code
 - Split equally, by exact amounts, by percentage or by shares
-- Accommodation split by night: tap who stayed when, then share each night between whoever was there,
+- Accommodation split by night: pick it as the category, tap who stayed when, then share each night between whoever was there,
   pay one price per person per night, or split equally. Nights can have their own prices, fees are
   shared equally, and everyone can change their own nights afterwards
 - Scan a receipt and let everyone claim what they had, or a share of an item. Service charge, GST,

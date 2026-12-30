@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { saveExpense } from "@/app/actions";
+import { CategorySelect } from "@/components/CategorySelect";
 import { localToday } from "@/components/DateInput";
-import { CATEGORIES } from "@/lib/categories";
+import type { Basics, SwitchCategory } from "@/components/NewExpense";
+import { ACCOMMODATION } from "@/lib/categories";
 import { CURRENCIES, formatMoney, parseAmount } from "@/lib/money";
 import { computeSplits, type SplitMode } from "@/lib/split";
 import { useReady } from "@/lib/use-ready";
@@ -31,7 +33,7 @@ const MODES: { id: SplitMode; label: string }[] = [
 ];
 
 export function ExpenseForm({
-  groupId, baseCurrency, people, viewerId, existing, tabs,
+  groupId, baseCurrency, people, viewerId, existing, basics, startCategory, onSwitch,
 }: {
   groupId: string;
   /** The group's currency, picked unless the expense was in another one. */
@@ -39,16 +41,19 @@ export function ExpenseForm({
   people: Person[];
   viewerId: string;
   existing?: ExpenseDraft;
-  /** Switches to another kind of expense. */
-  tabs?: React.ReactNode;
+  /** What was already typed in the accommodation form, and the category picked there. */
+  basics?: Basics;
+  startCategory?: string;
+  /** Called when accommodation is picked, which has its own form. */
+  onSwitch?: SwitchCategory;
 }) {
-  const [description, setDescription] = useState(existing?.description ?? "");
-  const [category, setCategory] = useState(existing?.category ?? "food");
-  const [amount, setAmount] = useState(existing?.amount ?? "");
-  const [currency, setCurrency] = useState(existing?.currency ?? baseCurrency);
-  const [paidBy, setPaidBy] = useState(existing?.paidBy ?? viewerId);
+  const [description, setDescription] = useState(existing?.description ?? basics?.description ?? "");
+  const [category, setCategory] = useState(existing?.category ?? startCategory ?? "food");
+  const [amount, setAmount] = useState(existing?.amount ?? basics?.amount ?? "");
+  const [currency, setCurrency] = useState(existing?.currency ?? basics?.currency ?? baseCurrency);
+  const [paidBy, setPaidBy] = useState(existing?.paidBy ?? basics?.paidBy ?? viewerId);
   const [mode, setMode] = useState<SplitMode>(existing?.mode ?? "equal");
-  const [date, setDate] = useState(existing?.date ?? "");
+  const [date, setDate] = useState(existing?.date ?? basics?.date ?? "");
   const [included, setIncluded] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(people.map((p) => [p.user_id, existing ? p.user_id in existing.inputs : true]))
   );
@@ -67,6 +72,11 @@ export function ExpenseForm({
   const split = total ? computeSplits(total, mode, chosen, currency) : null;
   const shareOf = (id: string) =>
     split?.ok ? split.splits.find((s) => s.user_id === id)?.amount ?? 0 : null;
+
+  function changeCategory(next: string) {
+    if (next === ACCOMMODATION.id) onSwitch?.(next, { description, amount, currency, paidBy, date });
+    else setCategory(next);
+  }
 
   function changeMode(next: SplitMode) {
     setMode(next);
@@ -120,11 +130,10 @@ export function ExpenseForm({
 
   return (
     <form method="post" data-ready={ready} className="card form" onSubmit={onSubmit}>
-      {tabs}
       <label>
         What was it for?
         <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={120}
-          placeholder="Dinner at Lau Pa Sat" required autoFocus={!existing} />
+          placeholder="Dinner at Lau Pa Sat" required autoFocus={!existing && !basics} />
       </label>
       <div className="row2">
         <label>
@@ -156,12 +165,8 @@ export function ExpenseForm({
             {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
           </select>
         </label>
-        <label>
-          Category
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>)}
-          </select>
-        </label>
+        <CategorySelect value={category} onChange={changeCategory} accommodation={Boolean(onSwitch)}
+          autoFocus={Boolean(basics)} disabled={pending} />
       </div>
 
       <fieldset>

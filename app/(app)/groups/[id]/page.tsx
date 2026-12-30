@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { InviteCard } from "@/components/InviteCard";
 import { Net } from "@/components/Net";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
-import { categoryEmoji } from "@/lib/categories";
+import { ACCOMMODATION, categoryEmoji } from "@/lib/categories";
 import { isSettled, loadGroup, nameOf } from "@/lib/groups";
 import { balanceList, formatMoney } from "@/lib/money";
 import { linkedReceipt } from "@/lib/receipts";
@@ -187,7 +187,7 @@ export default async function GroupPage({
             return (
               <li key={item.id}>
                 <Link href={receipt ? `/receipts/${receipt}` : `/groups/${id}/${nights ? "stays" : "expenses"}/${item.id}`} className="item">
-                  <span className="avatar" aria-hidden>{nights ? "🛏️" : categoryEmoji(item.category)}</span>
+                  <span className="avatar" aria-hidden>{nights ? ACCOMMODATION.emoji : categoryEmoji(item.category)}</span>
                   <span className="grow">
                     <strong>{item.description}</strong>
                     <small>{day(item.date)}{nights && ` · ${nightCount(nights)}`} · {name(item.paid_by)} paid {money(item.amount)}</small>

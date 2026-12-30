@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { saveStay } from "@/app/actions";
+import { CategorySelect } from "@/components/CategorySelect";
 import { localToday } from "@/components/DateInput";
+import type { Basics, SwitchCategory } from "@/components/NewExpense";
+import { ACCOMMODATION } from "@/lib/categories";
 import { CURRENCIES, currencyDecimals, formatMoney, parseAmount, toInput } from "@/lib/money";
 import { allocate } from "@/lib/split";
 import {
@@ -24,21 +27,23 @@ const SPLITS: { id: StaySplit; label: string; about: string }[] = [
 ];
 
 export function StayForm({
-  groupId, baseCurrency, people, viewerId, existing, tabs,
+  groupId, baseCurrency, people, viewerId, existing, basics, onSwitch,
 }: {
   groupId: string;
   baseCurrency: string;
   people: Person[];
   viewerId: string;
   existing?: ExistingStay;
-  /** Switches to another kind of expense. */
-  tabs?: React.ReactNode;
+  /** What was already typed in the ordinary expense form. */
+  basics?: Basics;
+  /** Called when another category is picked, which goes back to that form. */
+  onSwitch?: SwitchCategory;
 }) {
-  const [description, setDescription] = useState(existing?.description ?? "");
-  const [amount, setAmount] = useState(existing?.amount ?? "");
-  const [currency, setCurrency] = useState(existing?.currency ?? baseCurrency);
-  const [paidBy, setPaidBy] = useState(existing?.paidBy ?? viewerId);
-  const [date, setDate] = useState(existing?.date ?? "");
+  const [description, setDescription] = useState(existing?.description ?? basics?.description ?? "");
+  const [amount, setAmount] = useState(existing?.amount ?? basics?.amount ?? "");
+  const [currency, setCurrency] = useState(existing?.currency ?? basics?.currency ?? baseCurrency);
+  const [paidBy, setPaidBy] = useState(existing?.paidBy ?? basics?.paidBy ?? viewerId);
+  const [date, setDate] = useState(existing?.date ?? basics?.date ?? "");
   const [nights, setNights] = useState(existing?.nights ?? 2);
   const [split, setSplit] = useState<StaySplit>(existing?.split ?? "night");
   const [fee, setFee] = useState(existing?.fee ?? "");
@@ -146,11 +151,10 @@ export function StayForm({
   return (
     <form method="post" data-ready={ready} className="stack" onSubmit={onSubmit}>
       <div className="card form">
-        {tabs}
         <label>
           Where are you staying?
           <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={120}
-            placeholder="Villa in Ubud" required autoFocus={!existing} />
+            placeholder="Villa in Ubud" required autoFocus={!existing && !basics} />
         </label>
         <div className="row2">
           <label>
@@ -191,12 +195,18 @@ export function StayForm({
             {baseCurrency} when you settle up.
           </p>
         )}
-        <label>
-          Paid by
-          <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-            {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
-          </select>
-        </label>
+        <div className={onSwitch && "row2"}>
+          <label>
+            Paid by
+            <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+              {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+            </select>
+          </label>
+          {onSwitch && (
+            <CategorySelect value={ACCOMMODATION.id} accommodation autoFocus={Boolean(basics)} disabled={pending}
+              onChange={(next) => onSwitch(next, { description, amount, currency, paidBy, date })} />
+          )}
+        </div>
       </div>
 
       <section className="card">
