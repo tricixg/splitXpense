@@ -4,7 +4,7 @@ import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { safeRelativeRedirectPath } from "@/lib/auth/safe-redirect";
 import { GROUP_EMOJIS, isCategory } from "@/lib/categories";
-import { SERVER_ERROR } from "@/lib/errors";
+import { PASSWORD_MISMATCH, SERVER_ERROR } from "@/lib/errors";
 import { isUuid } from "@/lib/groups";
 import { parseJoinCode } from "@/lib/join-code";
 import { currencyDecimals, isCurrency, parseAmount, parseRate } from "@/lib/money";
@@ -77,6 +77,7 @@ export async function savePassword(form: FormData): Promise<ActionResult> {
   if (!session) redirect("/login");
   const password = String(form.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters" };
+  if (password !== String(form.get("confirm") ?? "")) return { error: PASSWORD_MISMATCH };
   const { error } = await session.supabase.auth.updateUser({ password });
   if (error) return { error: error.message };
   return { done: "Password saved. You can now sign in with it." };

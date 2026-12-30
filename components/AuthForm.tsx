@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { OFFLINE_ERROR } from "@/lib/errors";
+import { OFFLINE_ERROR, PASSWORD_MISMATCH } from "@/lib/errors";
 import { clearRejected, rejectField } from "@/lib/reject";
 import { createClient } from "@/lib/supabase/client";
 import { useReady } from "@/lib/use-ready";
@@ -52,6 +52,7 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
   const [sent, setSent] = useState<Sent | null>(null);
   const [error, setError] = useState(initialError);
   const ready = useReady();
@@ -93,6 +94,12 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
 
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
+    if (tab === "signup" && method === "password" && password !== repeat) {
+      clearError();
+      setError(PASSWORD_MISMATCH);
+      return reject("[name=confirm]");
+    }
     void run(async () => {
       const { auth } = createClient();
       const address = email.trim();
@@ -172,6 +179,13 @@ export function AuthForm({ next, initialError }: { next: string; initialError: s
             autoComplete={tab === "signup" ? "new-password" : "current-password"}
             minLength={tab === "signup" ? 8 : undefined} required />
           {tab === "signup" && <small className="muted">At least 8 characters</small>}
+        </label>
+      )}
+      {method === "password" && tab === "signup" && (
+        <label>
+          Confirm password
+          <input type="password" name="confirm" value={repeat} onChange={(e) => setRepeat(e.target.value)}
+            autoComplete="new-password" required />
         </label>
       )}
       {error && <p className="error" role="alert">{error}</p>}
