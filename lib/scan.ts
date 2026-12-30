@@ -1,6 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { CATEGORIES, isCategory } from "@/lib/categories";
 import { CURRENCIES, isCurrency, toInput, currencyDecimals } from "@/lib/money";
@@ -65,13 +65,10 @@ export async function readReceipt(
   photo: { data: string; type: PhotoType }, fallbackCurrency: string
 ): Promise<Scan | null> {
   const client = new Anthropic({ timeout: 50_000, maxRetries: 0 });
-  const response = await client.beta.messages.parse({
-    model: "claude-opus-5-6",
+  const response = await client.messages.parse({
+    model: "claude-haiku-5-5",
     max_tokens: 16_000,
-    // If a safety filter wrongly declines a photo, another model reads it instead.
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "low", format: betaZodOutputFormat(Receipt) },
+    output_config: { effort: "medium", format: zodOutputFormat(Receipt) },
     messages: [{
       role: "user",
       content: [
