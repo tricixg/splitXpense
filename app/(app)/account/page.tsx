@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { saveName, savePassword, signOut } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { requireProfile } from "@/lib/session";
 
-/** public/paylah-qr.jpg encodes this same link: replace both together. */
 const PAYLAH_URL = "https://www.dbs.com.sg/personal/mobile/paylink/index.html?tranRef=UUzrfWuACl";
 
 export const metadata: Metadata = { title: "Account" };
@@ -42,12 +40,9 @@ export default async function AccountPage({
           </label>
         </ActionForm>
       </section>
-      <section className="card support">
-        <h2>Support SplitXpense</h2>
-        <p className="muted">Scan with your phone, or open the link if you’re on it.</p>
-        <Image src="/paylah-qr.jpg" alt="PayLah! payment QR code" width={540} height={540} className="qr" unoptimized />
-        <a className="btn" href={PAYLAH_URL} target="_blank" rel="noopener noreferrer">Pay with PayLah!</a>
-      </section>
+      <a className="btn paylah" href={PAYLAH_URL} target="_blank" rel="noopener noreferrer">
+        Buy me a coffee with PayLah!
+      </a>
       <ActionForm action={signOut} submit="Sign out" busy="Signing out…" buttonClass="btn ghost" />
     </>
   );
