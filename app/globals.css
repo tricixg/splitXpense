@@ -114,11 +114,11 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--moss); }
 .form.inline .error { grid-column: 1 / -1; }
 
 .seg { display: flex; background: var(--fill); border-radius: var(--r-sm); padding: 3px; }
-.seg button, .seg a {
-  flex: 1; display: grid; place-items: center; text-align: center; text-decoration: none; min-height: 40px; border: 0; border-radius: 8px; background: none;
+.seg button {
+  flex: 1; display: grid; place-items: center; min-height: 40px; border: 0; border-radius: 8px; background: none;
   color: var(--ink); font: 600 14px var(--font-sans); cursor: pointer;
 }
-.seg [aria-pressed="true"], .seg [aria-current] { background: var(--card); box-shadow: 0 1px 3px rgba(17, 32, 26, 0.18); }
+.seg [aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(17, 32, 26, 0.18); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { position: relative; }
 .chip input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
