@@ -61,6 +61,7 @@ a { color: var(--moss); }
 small { display: block; font-size: 13px; }
 h1 { font: 600 30px/1.2 var(--font-display); overflow-wrap: anywhere; }
 h2 { font-size: 17px; }
+h3 { font-size: 15px; }
 
 /* Layout */
 .theme-toggle { min-height: 44px; border: 0; background: none; color: var(--ink); cursor: pointer; }
@@ -94,6 +95,7 @@ h2 { font-size: 17px; }
 .callout { background: var(--moss-soft); border-radius: var(--r-sm); padding: 12px 14px; }
 
 /* Text */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .muted, small { color: var(--muted); }
 .center { text-align: center; }
 .error { color: var(--rust); font-size: 14px; }
@@ -119,7 +121,7 @@ h2 { font-size: 17px; }
 .btn:hover { background: var(--moss); }
 .btn:active:not(:disabled, [aria-disabled="true"]) { scale: 0.97; }
 .btn:disabled { opacity: 0.55; cursor: default; }
-form[data-ready="false"] .btn { opacity: 1; } /* page still loading: no flicker */
+form[data-ready="false"] .btn, .btn[aria-haspopup]:disabled { opacity: 1; } /* page still loading: no flicker */
 .btn.ghost { background: var(--fill); color: var(--ink); }
 .btn.ghost:hover { background: var(--fill-strong); }
 .btn.del { background: var(--rust-soft); color: var(--rust); }
@@ -131,12 +133,17 @@ form[data-ready="false"] .btn { opacity: 1; } /* page still loading: no flicker 
 .links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; }
 
 /* Popup */
+body:has(.popup[open]) { overflow: hidden; }
 .popup {
   width: min(340px, calc(100% - 32px)); margin: auto; border: 1px solid var(--line); border-radius: var(--r-lg);
   background: var(--card); color: var(--ink);
 }
 .popup::backdrop { background: rgba(0, 0, 0, 0.5); }
 .popup > div { display: grid; gap: 14px; justify-items: center; padding: 24px; text-align: center; }
+.popup.wide { width: min(432px, calc(100vw - 32px)); }
+.popup.wide > div { grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: stretch; padding: 18px; text-align: left; }
+.popup.wide section + section { border-top: 1px solid var(--line); padding-top: 16px; }
+.popup.wide .list { max-height: 40dvh; overflow-y: auto; }
 .qr { display: block; width: 100%; max-width: 260px; border-radius: var(--r-sm); }
 
 /* Forms */
@@ -271,7 +278,7 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
 
 @media (max-width: 420px) {
   .head:has(.actions) { flex-wrap: wrap; }
-  .head .actions, .head .actions .btn { flex: 1; }
+  .head .actions, .head .actions > .btn { flex: 1; }
   .summary .actions { flex: 1 1 100%; }
   .summary .actions .btn { flex: 1; }
   .summary .actions .btn { padding-inline: 10px; }
@@ -292,7 +299,11 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
   color: var(--muted); text-decoration: none; white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
 }
-.tab-icon { display: grid; place-items: center; transition: background 0.18s, scale 0.15s ease-out; }
+.badge {
+  position: absolute; top: -3px; left: calc(50% + 5px); min-width: 16px; padding: 0 4px; border-radius: 99px;
+  background: var(--rust); color: var(--on-rust); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center;
+}
+.tab-icon { position: relative; display: grid; place-items: center; transition: background 0.18s, scale 0.15s ease-out; }
 .tabbar a:active .tab-icon { scale: 0.94; }
 .tabbar a[aria-current], .tabbar a:has([data-pending]) { color: var(--moss); font-weight: 600; }
 /* The chosen tab takes over the highlight before its page arrives. */
@@ -341,7 +352,7 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
     padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
     background: var(--card); border-top: 1px solid var(--line);
   }
-  .tabbar > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 100%; }
+  .tabbar > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 100%; }
   .tabbar a { display: grid; align-content: center; justify-items: center; gap: 3px; font-size: 12px; line-height: 1.2; }
   .tabbar a:focus-visible { outline-offset: -3px; }
   .tab-icon { width: 56px; height: 30px; border-radius: 99px; }

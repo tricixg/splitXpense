@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { deleteReceipt, reopenReceipt } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
-import { InviteCard } from "@/components/InviteCard";
+import { InvitePeople } from "@/components/InvitePeople";
 import { ReceiptClaims } from "@/components/ReceiptClaims";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
 import { nameOf } from "@/lib/groups";
@@ -43,10 +43,12 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       )}
 
       {!finished && (
-        <InviteCard code={group.join_code} groupName={single ? receipt.title : group.name}
-          note={single
-            ? "Friends who open the link or enter the code can claim their items."
-            : `Everyone in ${group.name} can claim items. Others can join the group with this code.`} />
+        <div className="actions">
+          <InvitePeople group={group} members={members} name={single ? receipt.title : group.name}
+            note={single
+              ? "Friends who open the link or enter the code can claim their items."
+              : `Everyone in ${group.name} can claim items. Others can join the group with this code.`} />
+        </div>
       )}
 
       <ReceiptClaims

@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { safeRelativeRedirectPath } from "@/lib/auth/safe-redirect";
 import { GROUP_EMOJIS, isCategory } from "@/lib/categories";
@@ -21,6 +21,11 @@ import { setTheme, type Theme } from "@/lib/theme";
 export type ActionResult = { error?: string; done?: string } | void;
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+/** The people ticked in FriendChoices, or null if the form was tampered with. */
+function chosenFriends(form: FormData): string[] | null {
+  const ids = form.getAll("friend");
+  return ids.length <= 1000 && ids.every(isUuid) ? ids : null;
+}
 const isDate = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
@@ -85,10 +90,13 @@ export async function createGroup(form: FormData): Promise<ActionResult> {
   if (!name || name.length > 80) return { error: "Give the group a name of up to 80 characters" };
   if (!isCurrency(currency)) return { error: "Choose a currency" };
   const emoji = text(form, "emoji");
+  const friends = chosenFriends(form);
+  if (!friends) return { error: SERVER_ERROR };
   const result = await call<string>("create_group", {
     p_name: name,
     p_emoji: GROUP_EMOJIS.includes(emoji) ? emoji : "🧾",
     p_currency: currency,
+    p_friends: friends,
   });
   if (result.error) return { error: result.error };
   redirect(`/groups/${result.data}`);
@@ -141,6 +149,53 @@ export async function deleteGroup(form: FormData): Promise<ActionResult> {
   const result = await call("delete_group", { p_group: text(form, "group") });
   if (result.error) return { error: result.error };
   redirect("/groups");
+}
+
+// --- Friends -----------------------------------------------------------------
+
+/** The "add a friend" box: goes to the same confirmation page a friend link opens. */
+export async function openFriendCode(form: FormData): Promise<ActionResult> {
+  const code = parseJoinCode(text(form, "code"), "friends");
+  if (!code) return { error: "Codes have 8 letters and numbers, like ABCD 2345" };
+  redirect(`/friends/${code}`);
+}
+
+/** Sends a request, or accepts the one its owner already sent. */
+export async function requestFriend(form: FormData): Promise<ActionResult> {
+  const result = await call("request_friend", { p_code: text(form, "code") });
+  if (result.error) return { error: result.error };
+  revalidatePath("/", "layout"); // the number of requests on the tab
+  redirect("/friends");
+}
+
+export async function acceptFriend(form: FormData): Promise<ActionResult> {
+  const result = await call("accept_friend", { p_user: text(form, "user") });
+  if (result.error) return { error: result.error };
+  refresh();
+}
+
+/** Also declines a request, or withdraws one. */
+export async function removeFriend(form: FormData): Promise<ActionResult> {
+  const result = await call("remove_friend", { p_user: text(form, "user") });
+  if (result.error) return { error: result.error };
+  refresh();
+}
+
+export async function rotateFriendCode(): Promise<ActionResult> {
+  const result = await call("rotate_friend_code", {});
+  if (result.error) return { error: result.error };
+  refresh();
+  return { done: "New code created. The old code and link no longer work." };
+}
+
+export async function addFriendsToGroup(form: FormData): Promise<ActionResult> {
+  const friends = chosenFriends(form);
+  if (!friends) return { error: SERVER_ERROR };
+  if (friends.length === 0) return { error: "Choose at least one friend" };
+  const result = await call("add_friends_to_group", { p_group: text(form, "group"), p_users: friends });
+  if (result.error) return { error: result.error };
+  refresh();
+  return { done: "Added" };
 }
 
 // --- Expenses and payments ---------------------------------------------------

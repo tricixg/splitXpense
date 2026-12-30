@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { deleteConversion, deletePayment } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { ExpenseRow, EXPENSE_COLUMNS } from "@/components/ExpenseRow";
-import { InviteCard } from "@/components/InviteCard";
+import { InvitePeople } from "@/components/InvitePeople";
 import { Net } from "@/components/Net";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
 import { formatDay } from "@/lib/dates";
@@ -79,7 +79,10 @@ export default async function GroupPage({
       <Link href="/groups" className="back">← Groups</Link>
       <div className="head">
         <h1><span aria-hidden>{group.emoji}</span> {group.name}</h1>
-        <Link href={`/groups/${id}/settings`} className="btn ghost">Settings</Link>
+        <div className="actions">
+          <InvitePeople group={group} members={members} buttonClass={alone ? "btn" : "btn ghost"} />
+          <Link href={`/groups/${id}/settings`} className="btn ghost">Settings</Link>
+        </div>
       </div>
 
       <section className="card summary">
@@ -89,8 +92,6 @@ export default async function GroupPage({
           {!alone && <Link href={`/groups/${id}/settle`} className="btn ghost">Record payment</Link>}
         </div>
       </section>
-
-      {alone && <InviteCard code={group.join_code} groupName={group.name} />}
 
       {receipts.data.length > 0 && (
         <section className="card">
@@ -209,8 +210,6 @@ export default async function GroupPage({
           })}
         </ul>
       </section>
-
-      {!alone && <InviteCard code={group.join_code} groupName={group.name} />}
     </>
   );
 }

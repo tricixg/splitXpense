@@ -24,6 +24,8 @@ export default function PrivacyPage() {
         <li><strong>What you and your groups enter:</strong> groups and who is in them, expenses, who paid,
           how costs are split, nights stayed, receipt items and who claimed them, payments and currency
           conversions. Other people may enter information about you, such as your share of a bill.</li>
+        <li><strong>Your friends:</strong> your friend code, who your friends are, and friend requests that
+          haven’t been answered.</li>
         <li><strong>Receipt photos:</strong> used once to read the receipt, as described below. We don’t
           store them.</li>
         <li><strong>Technical records:</strong> when you scan a receipt, to apply daily limits, and the logs
@@ -45,6 +47,8 @@ export default function PrivacyPage() {
           don’t see your email address in the app.</li>
         <li><strong>Anyone signed in with a group’s invite link or code</strong> can see its name, icon,
           currency and number of members, and can join it. Only share invites with people you trust.</li>
+        <li><strong>Anyone signed in with your friend link or code</strong> can see your name and send you a
+          friend request. Friends can add each other to groups. You can replace your code at any time.</li>
         <li><strong>The person who runs SplitXpense</strong> can access stored information when needed to fix a
           problem, answer a request or deal with abuse.</li>
         <li><strong>Authorities</strong>, if the law requires it.</li>
