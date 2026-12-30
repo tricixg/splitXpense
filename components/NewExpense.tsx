@@ -6,9 +6,12 @@ import { useState, useTransition } from "react";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { ReceiptForm } from "@/components/ReceiptForm";
 import { StayForm } from "@/components/StayForm";
+import { JustJoined } from "@/components/JustJoined";
 import { WhoIsIn } from "@/components/WhoIsIn";
 import { ACCOMMODATION } from "@/lib/categories";
+import type { Person } from "@/lib/people";
 import { NO_GROUP } from "@/lib/places";
+import { usePeople } from "@/lib/use-people";
 import { useReady } from "@/lib/use-ready";
 
 /** What both forms for an amount ask for, kept when the category switches between them. */
@@ -18,7 +21,6 @@ export type Basics = {
 export type SwitchCategory = (category: string, basics: Basics) => void;
 
 type Group = { id: string; name: string; emoji: string; size: number };
-type Person = { user_id: string; name: string };
 export type How = "amount" | "receipt";
 
 /** How many groups to list before "Show all". */
@@ -33,7 +35,7 @@ const HOW: { id: How; label: string; about: string; icon: string }[] = [
  * The one form for anything new: first how to add it and who it is with, then the rest.
  * The group is in the address, so its people come from the server; what was typed stays.
  */
-export function NewExpense({ groups, chosen, baseCurrency, people, viewerId, startHow, scanning }: {
+export function NewExpense({ groups, chosen, baseCurrency, people: given, viewerId, startHow, scanning }: {
   groups: Group[];
   /** A group's id, NO_GROUP, or null while nothing is picked. */
   chosen: string | null;
@@ -51,7 +53,8 @@ export function NewExpense({ groups, chosen, baseCurrency, people, viewerId, sta
   const [picked, setPicked] = useState(chosen);
   const [changing, setChanging] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const [out, setOut] = useState<string[]>([]);
+  /** Person → whether they are left out, once someone has tapped a name. */
+  const [left, setLeft] = useState<Record<string, boolean>>({});
   const [loading, startLoading] = useTransition();
   const [start, setStart] = useState<{ category: string; basics: Basics }>();
 
@@ -59,15 +62,20 @@ export function NewExpense({ groups, chosen, baseCurrency, people, viewerId, sta
     setPicked(id);
     setChanging(false);
     if (id === chosen) return;
-    setOut([]);
+    setLeft({});
     startLoading(() => router.replace(`/expenses/new?group=${id}`, { scroll: false }));
   }
 
   const group = groups.find((g) => g.id === chosen);
   const listed = showAll ? groups : groups.filter((g, i) => i < FEW || g.id === picked);
   const listing = !chosen || changing || loading;
+  const { people, joined } = usePeople(group?.id, given);
+  // Whoever joins while the page is open is left out until their name is tapped.
+  const isOut = (p: Person) => left[p.user_id] ?? joined.includes(p);
+  const out = people.filter(isOut).map((p) => p.user_id);
+  const setOut = (next: string[]) => setLeft(Object.fromEntries(people.map((p) => [p.user_id, next.includes(p.user_id)])));
   const members = people.filter((p) => !out.includes(p.user_id));
-  const leftOut = people.filter((p) => out.includes(p.user_id)).map((p) => p.name);
+  const leftOut = people.filter((p) => isOut(p) && !joined.includes(p)).map((p) => p.name);
   const stay = Boolean(group) && start?.category === ACCOMMODATION.id;
   const onSwitch: SwitchCategory = (category, basics) => setStart({ category, basics });
   const shared = { groupId: group?.id, baseCurrency, viewerId };
@@ -134,6 +142,7 @@ export function NewExpense({ groups, chosen, baseCurrency, people, viewerId, sta
                   <h3>Who’s in this expense?</h3>
                   <span className="muted">{out.length ? `${members.length} of ${people.length}` : "Everyone"}</span>
                 </div>
+                <JustJoined people={joined.filter(isOut)} how="Tap their name to include them." />
                 <WhoIsIn people={people} out={out} onChange={setOut} />
                 <p className="muted" role="status">
                   {leftOut.length

@@ -5,17 +5,19 @@ import { unstable_rethrow } from "next/navigation";
 import { saveStay } from "@/app/actions";
 import { CategorySelect } from "@/components/CategorySelect";
 import { localToday } from "@/components/DateInput";
+import { JustJoined } from "@/components/JustJoined";
 import type { Basics, SwitchCategory } from "@/components/NewExpense";
 import { ACCOMMODATION } from "@/lib/categories";
 import { CURRENCIES, currencyDecimals, formatMoney, parseAmount, toInput } from "@/lib/money";
+import type { Person } from "@/lib/people";
 import { allocate } from "@/lib/split";
 import {
   MAX_NIGHTS, nightCost, nightCount, occupancy, parseStay, stayDay, stayShares,
   type StayDraft, type StaySplit,
 } from "@/lib/stay";
+import { usePeople } from "@/lib/use-people";
 import { useReady } from "@/lib/use-ready";
 
-type Person = { user_id: string; name: string };
 export type ExistingStay = StayDraft & {
   id: string; version: number; description: string; paidBy: string; date: string;
 };
@@ -27,7 +29,7 @@ const SPLITS: { id: StaySplit; label: string; about: string }[] = [
 ];
 
 export function StayForm({
-  groupId, baseCurrency, people, payers = people, viewerId, existing, basics, onSwitch,
+  groupId, baseCurrency, people: given, payers, viewerId, existing, basics, onSwitch,
 }: {
   groupId: string;
   baseCurrency: string;
@@ -41,6 +43,9 @@ export function StayForm({
   /** Called when another category is picked, which goes back to that form. */
   onSwitch?: SwitchCategory;
 }) {
+  // With `payers`, whoever joins is chosen outside this form.
+  const { people: known, joined } = usePeople(payers ? undefined : groupId, given);
+  const people = payers ? given : known;
   const [description, setDescription] = useState(existing?.description ?? basics?.description ?? "");
   const [amount, setAmount] = useState(existing?.amount ?? basics?.amount ?? "");
   const [currency, setCurrency] = useState(existing?.currency ?? basics?.currency ?? baseCurrency);
@@ -51,12 +56,17 @@ export function StayForm({
   const [fee, setFee] = useState(existing?.fee ?? "");
   const [prices, setPrices] = useState<string[] | null>(existing?.prices ?? null);
   /** Person → whether they are there on each night. Can be longer than the stay, see `resize`. */
-  const [there, setThere] = useState<Record<string, boolean[]>>(() =>
+  const [chosen, setThere] = useState<Record<string, boolean[]>>(() =>
     Object.fromEntries(people.map((p) => {
       const own = existing?.guests.find((g) => g.user_id === p.user_id)?.nights ?? [];
       return [p.user_id, Array.from({ length: nights }, (_, i) => !existing || own.includes(i))];
     }))
   );
+  // Someone chosen outside this form since it opened is there throughout. Someone who only just
+  // joined has no nights until they are picked. Those left out keep theirs, in case they are back.
+  const there: Record<string, boolean[]> = { ...chosen, ...Object.fromEntries(
+    people.map((p) => [p.user_id, chosen[p.user_id] ?? Array<boolean>(nights).fill(Boolean(payers))])
+  ) };
   const [error, setError] = useState("");
   /** Whether to point out what is missing: only after trying to save. */
   const [tried, setTried] = useState(false);
@@ -67,8 +77,7 @@ export function StayForm({
   useEffect(() => setDate((current) => current || localToday()), []);
 
   const all = Array.from({ length: nights }, (_, i) => i);
-  const nightsOf = (id: string) => there[id] ?? all.map(() => true); // someone added since is there throughout
-  const guests = people.map((p) => ({ user_id: p.user_id, nights: all.filter((i) => nightsOf(p.user_id)[i]) }));
+  const guests = people.map((p) => ({ user_id: p.user_id, nights: all.filter((i) => there[p.user_id][i]) }));
   const draft: StayDraft = { amount, currency, nights, split, fee, prices: split === "night" ? prices : null, guests };
   const parsed = parseStay(draft);
   const shares = parsed.ok ? stayShares(parsed.stay) : null;
@@ -103,8 +112,7 @@ export function StayForm({
   }
 
   function set(value: boolean, ids: string[], days: number[]) {
-    const rows = { ...there, ...Object.fromEntries(people.map((p) => [p.user_id, nightsOf(p.user_id)])) };
-    setThere(Object.fromEntries(Object.entries(rows).map(([id, row]) =>
+    setThere(Object.fromEntries(Object.entries(there).map(([id, row]) =>
       [id, ids.includes(id) ? row.map((on, i) => (days.includes(i) ? value : on)) : row])));
   }
 
@@ -203,7 +211,7 @@ export function StayForm({
           <label>
             Paid by
             <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-              {payers.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+              {(payers ?? people).map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
             </select>
           </label>
           {onSwitch && (
@@ -216,6 +224,8 @@ export function StayForm({
       <section className="card">
         <h2>Who’s staying which nights?</h2>
         <p className="muted">Tap a night to change it. Tap a name or date to fill or clear the whole line.</p>
+        <JustJoined people={joined.filter((p) => !there[p.user_id].slice(0, nights).includes(true))}
+          how="Tap their name to add them to every night." />
         <div className="nights-scroll">
           <table className="nights">
             <thead>
@@ -242,7 +252,7 @@ export function StayForm({
                     </button>
                   </th>
                   {all.map((i) => {
-                    const mine = nightsOf(p.user_id);
+                    const mine = there[p.user_id];
                     const on = mine[i];
                     return (
                       <td key={i}>
