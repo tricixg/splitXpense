@@ -20,7 +20,6 @@ export default async function NewReceiptPage({
     const { userId } = await requireProfile("/receipts/new");
     return (
       <>
-        <Link href="/" className="back wide-only">← Home</Link>
         <h1>Split a receipt</h1>
         <p className="muted">
           No group needed. You’ll get a code and a link, and friends who join can claim what they had.

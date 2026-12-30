@@ -83,59 +83,63 @@ export default async function HomePage() {
         <Total label="You owe" amounts={owing} base={base} tone="neg" />
       </div>
 
-      {receipts.data.length > 0 && (
+      <div className="dash">
+        <div className="stack">
+          {receipts.data.length > 0 && (
+            <section className="card">
+              <h2>Receipts to claim</h2>
+              <ul className="list">
+                {receipts.data.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/receipts/${r.id}`} className="item">
+                      <span className="avatar" aria-hidden>🧾</span>
+                      <span className="grow">
+                        <strong>{r.title}</strong>
+                        <small>{[groupName(r.group_id), formatDay(r.spent_on)].filter(Boolean).join(" · ")}</small>
+                      </span>
+                      <span className="muted" aria-hidden>›</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="card">
+            <div className="head">
+              <h2>To settle up</h2>
+              <Link href="/groups">All groups</Link>
+            </div>
+            {unsettled.length === 0
+              ? <p className="muted">You’re all settled up.</p>
+              : <GroupList rows={unsettled} />}
+          </section>
+        </div>
+
         <section className="card">
-          <h2>Receipts to claim</h2>
+          <h2>Recent activity</h2>
+          {feed.length === 0 && <p className="muted">Nothing yet. Open a group to add the first expense.</p>}
           <ul className="list">
-            {receipts.data.map((r) => (
-              <li key={r.id}>
-                <Link href={`/receipts/${r.id}`} className="item">
-                  <span className="avatar" aria-hidden>🧾</span>
-                  <span className="grow">
-                    <strong>{r.title}</strong>
-                    <small>{[groupName(r.group_id), formatDay(r.spent_on)].filter(Boolean).join(" · ")}</small>
-                  </span>
-                  <span className="muted" aria-hidden>›</span>
-                </Link>
+            {feed.map((item) => (
+              <li key={item.id}>
+                {item.kind === "expense" ? (
+                  <ExpenseRow expense={item} viewerId={userId} payer={name(item.paid_by)}
+                    groupName={groupName(item.group_id)} />
+                ) : (
+                  <Link href={`/groups/${item.group_id}`} className="item">
+                    <span className="avatar" aria-hidden>💸</span>
+                    <span className="grow">
+                      <strong>{name(item.from_user)} paid {item.to_user === userId ? "you" : name(item.to_user)}</strong>
+                      <small>{[groupName(item.group_id), formatDay(item.date)].filter(Boolean).join(" · ")}</small>
+                    </span>
+                    <span className="num">{formatMoney(item.amount, item.currency)}</span>
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
         </section>
-      )}
-
-      <section className="card">
-        <div className="head">
-          <h2>To settle up</h2>
-          <Link href="/groups">All groups</Link>
-        </div>
-        {unsettled.length === 0
-          ? <p className="muted">You’re all settled up.</p>
-          : <GroupList rows={unsettled} />}
-      </section>
-
-      <section className="card">
-        <h2>Recent activity</h2>
-        {feed.length === 0 && <p className="muted">Nothing yet. Open a group to add the first expense.</p>}
-        <ul className="list">
-          {feed.map((item) => (
-            <li key={item.id}>
-              {item.kind === "expense" ? (
-                <ExpenseRow expense={item} viewerId={userId} payer={name(item.paid_by)}
-                  groupName={groupName(item.group_id)} />
-              ) : (
-                <Link href={`/groups/${item.group_id}`} className="item">
-                  <span className="avatar" aria-hidden>💸</span>
-                  <span className="grow">
-                    <strong>{name(item.from_user)} paid {item.to_user === userId ? "you" : name(item.to_user)}</strong>
-                    <small>{[groupName(item.group_id), formatDay(item.date)].filter(Boolean).join(" · ")}</small>
-                  </span>
-                  <span className="num">{formatMoney(item.amount, item.currency)}</span>
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      </div>
     </>
   );
 }
