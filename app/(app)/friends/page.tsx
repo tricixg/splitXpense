@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { openFriendCode, removeFriend, rotateFriendCode } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
-import { ShareCode } from "@/components/InviteCard";
+import { ShareCode } from "@/components/ShareCode";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
 import { fetchFriends } from "@/lib/friends";
 import { requireProfile } from "@/lib/session";

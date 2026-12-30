@@ -3,21 +3,8 @@
 import { useState } from "react";
 import { formatJoinCode } from "@/lib/join-code";
 
-/** Invites people to a group or receipt. */
-export function InviteCard({ code, groupName, note = "Share the link, or read out the code." }: {
-  code: string;
-  groupName: string;
-  /** Replaces the usual line under the heading. */
-  note?: string;
-}) {
-  return (
-    <ShareCode code={code} path="/join" title="Invite people" button="Share invite link" note={note}
-      text={`Join “${groupName}” on SplitXpense`} />
-  );
-}
-
 /** A code to read out, and a button that shares the link `path`/`code`. */
-export function ShareCode({ code, path, title, note, button, text }: {
+export function ShareCode({ code, path, title, note, button, text, plain }: {
   code: string;
   path: "/join" | "/friends";
   title: string;
@@ -25,6 +12,8 @@ export function ShareCode({ code, path, title, note, button, text }: {
   button: string;
   /** Sent along with the link. */
   text: string;
+  /** Without the card around it. */
+  plain?: boolean;
 }) {
   const [message, setMessage] = useState("");
 
@@ -48,9 +37,9 @@ export function ShareCode({ code, path, title, note, button, text }: {
   }
 
   return (
-    <section className="card invite">
+    <section className={plain ? "invite" : "card invite"}>
       <div>
-        <h2>{title}</h2>
+        {plain ? <h3>{title}</h3> : <h2>{title}</h2>}
         <p className="muted">{note}</p>
         <p className="code">{formatJoinCode(code)}</p>
       </div>

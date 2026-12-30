@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { createGroup } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
-import { FriendChoices } from "@/components/AddFriends";
+import { FriendChoices } from "@/components/InvitePeople";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { fetchFriends } from "@/lib/friends";
 import { CURRENCIES } from "@/lib/money";

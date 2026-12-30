@@ -61,6 +61,7 @@ a { color: var(--moss); }
 small { display: block; font-size: 13px; }
 h1 { font: 600 30px/1.2 var(--font-display); overflow-wrap: anywhere; }
 h2 { font-size: 17px; }
+h3 { font-size: 15px; }
 
 /* Layout */
 .topbar { border-bottom: 1px solid var(--line); padding: env(safe-area-inset-top) 16px 0; }
@@ -124,7 +125,7 @@ h2 { font-size: 17px; }
 .btn:hover { background: var(--moss); }
 .btn:active:not(:disabled, [aria-disabled="true"]) { scale: 0.97; }
 .btn:disabled { opacity: 0.55; cursor: default; }
-form[data-ready="false"] .btn { opacity: 1; } /* page still loading: no flicker */
+form[data-ready="false"] .btn, .btn[aria-haspopup]:disabled { opacity: 1; } /* page still loading: no flicker */
 .btn.ghost { background: var(--fill); color: var(--ink); }
 .btn.ghost:hover { background: var(--fill-strong); }
 .btn.del { background: var(--rust-soft); color: var(--rust); }
@@ -199,6 +200,17 @@ ul.card.list { padding-block: 6px; }
 .code { font: 600 24px/1.4 "SF Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.06em; margin-top: 6px; }
 .danger { display: flex; flex-wrap: wrap; gap: 12px; }
 
+.popup {
+  width: min(432px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; overflow-y: auto;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); color: var(--ink);
+}
+.popup > div { display: grid; gap: 16px; padding: 18px; }
+.popup > div > section + section { border-top: 1px solid var(--line); padding-top: 16px; }
+.popup .list { max-height: 40dvh; overflow-y: auto; }
+.popup::backdrop { background: rgba(17, 24, 26, 0.5); }
+.popup[open] { animation: enter 0.2s ease-out; }
+body:has(.popup[open]) { overflow: hidden; }
+
 /* Receipts */
 .scan { display: grid; gap: 12px; }
 .scan .btn { position: relative; }
@@ -268,7 +280,7 @@ fieldset .prices + .muted { padding: 8px 0 12px; }
 @media (max-width: 420px) {
   .topbar nav { gap: 10px; font-size: 14px; }
   .head:has(.actions) { flex-wrap: wrap; }
-  .head .actions, .head .actions .btn { flex: 1; }
+  .head .actions, .head .actions > .btn { flex: 1; }
   .summary .actions { flex: 1 1 100%; }
   .summary .actions .btn { flex: 1; }
   .summary .actions .btn { padding-inline: 10px; }

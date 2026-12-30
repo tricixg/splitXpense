@@ -3,8 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { deleteConversion, deletePayment } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
-import { AddFriends } from "@/components/AddFriends";
-import { InviteCard } from "@/components/InviteCard";
+import { InvitePeople } from "@/components/InvitePeople";
 import { Net } from "@/components/Net";
 import { RefreshOnFocus } from "@/components/RefreshOnFocus";
 import { ACCOMMODATION, categoryEmoji } from "@/lib/categories";
@@ -85,7 +84,10 @@ export default async function GroupPage({
       <RefreshOnFocus />
       <div className="head">
         <h1><span aria-hidden>{group.emoji}</span> {group.name}</h1>
-        <Link href={`/groups/${id}/settings`} className="btn ghost">Settings</Link>
+        <div className="actions">
+          <InvitePeople group={group} members={members} buttonClass={alone ? "btn" : "btn ghost"} />
+          <Link href={`/groups/${id}/settings`} className="btn ghost">Settings</Link>
+        </div>
       </div>
 
       <section className="card summary">
@@ -95,9 +97,6 @@ export default async function GroupPage({
           {!alone && <Link href={`/groups/${id}/settle`} className="btn ghost">Record payment</Link>}
         </div>
       </section>
-
-      {alone && <AddFriends groupId={id} members={members} />}
-      {alone && <InviteCard code={group.join_code} groupName={group.name} />}
 
       {receipts.data.length > 0 && (
         <section className="card">
@@ -231,9 +230,6 @@ export default async function GroupPage({
           })}
         </ul>
       </section>
-
-      {!alone && <AddFriends groupId={id} members={members} />}
-      {!alone && <InviteCard code={group.join_code} groupName={group.name} />}
     </>
   );
 }
