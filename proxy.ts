@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { LEGAL_PATHS } from "@/lib/legal";
 import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase/env";
 
 /** Refreshes the session cookies and sends signed-out visitors to /login. */
@@ -25,7 +26,8 @@ export async function proxy(request: NextRequest) {
   // Checks the token's signature and expiry, refreshing it first if it is about to expire.
   const { data } = await supabase.auth.getClaims();
   const { pathname, search } = request.nextUrl;
-  const isPublic = pathname === "/login" || pathname.startsWith("/auth/");
+  const isPublic =
+    pathname === "/login" || pathname.startsWith("/auth/") || LEGAL_PATHS.includes(pathname);
 
   if (!data?.claims && !isPublic) {
     const login = new URL("/login", request.url);

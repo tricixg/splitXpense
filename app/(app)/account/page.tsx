@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { saveName, savePassword, signOut } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { LegalLinks } from "@/components/LegalLinks";
 import { PayLahButton } from "@/components/PayLahButton";
 import { requireProfile } from "@/lib/session";
 
@@ -41,6 +42,7 @@ export default async function AccountPage({
       </section>
       <PayLahButton />
       <ActionForm action={signOut} submit="Sign out" busy="Signing out…" buttonClass="btn ghost" />
+      <LegalLinks />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
+import { LegalLinks } from "@/components/LegalLinks";
 import { Logo } from "@/components/Logo";
 import { safeRelativeRedirectPath } from "@/lib/auth/safe-redirect";
 import { getSession } from "@/lib/session";
@@ -27,6 +28,7 @@ export default async function LoginPage({
         next={next}
         initialError={params.error ? "That link has expired or was already used. Ask for a new one." : ""}
       />
+      <LegalLinks />
     </main>
   );
 }
