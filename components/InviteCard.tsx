@@ -11,7 +11,7 @@ export function InviteCard({ code, groupName }: { code: string; groupName: strin
     // Phones get the share sheet; on a computer copying is what people want.
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
       try {
-        await navigator.share({ title: "SplitPense", text: `Join “${groupName}” on SplitPense`, url });
+        await navigator.share({ title: "SplitXpense", text: `Join “${groupName}” on SplitXpense`, url });
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;

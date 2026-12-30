@@ -17,7 +17,7 @@ export default async function LoginPage({
 
   return (
     <main className="narrow">
-      <h1 className="brand big">SplitPense</h1>
+      <h1 className="brand big">SplitXpense</h1>
       <p className="muted center">Share expenses with friends and see who owes whom.</p>
       {next.startsWith("/join/") && (
         <p className="callout">🎉 You have been invited to a group. Sign in or create an account to join it.</p>

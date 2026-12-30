@@ -1,4 +1,4 @@
-# SplitPense
+# SplitXpense
 
 Share expenses with friends and see who owes whom.
 

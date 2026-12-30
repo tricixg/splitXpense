@@ -96,7 +96,7 @@ describe("settling up", () => {
 describe("join codes", () => {
   it.each([
     "ABCD2345", "abcd 2345", "abcd-2345", " ABCD2345 ",
-    "https://splitpense.app/join/ABCD2345", "Join us! https://x.app/join/abcd2345?utm=1",
+    "https://splitxpense.app/join/ABCD2345", "Join us! https://x.app/join/abcd2345?utm=1",
   ])("reads %j", (text) => expect(parseJoinCode(text)).toBe("ABCD2345"));
 
   it.each(["", "ABC", "ABCD234O", "https://x.app/join/", "ABCD23456"])(

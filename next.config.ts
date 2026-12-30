@@ -22,6 +22,17 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      {
+        // The app's first address, before it was renamed. Keeps old invite links working.
+        source: "/:path*",
+        has: [{ type: "host", value: "splitpense.vercel.app" }],
+        destination: "https://splitxpense-sg.vercel.app/:path*",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

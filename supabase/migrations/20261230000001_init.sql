@@ -1,4 +1,4 @@
--- SplitPense schema.
+-- SplitXpense schema.
 --
 -- * Money is stored as integers in the currency's minor unit (cents for SGD, yen for JPY).
 -- * Clients can only read tables, and RLS limits them to groups they belong to.

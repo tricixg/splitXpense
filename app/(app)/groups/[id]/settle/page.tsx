@@ -31,7 +31,7 @@ export default async function SettlePage({
     <>
       <Link href={`/groups/${id}`} className="back">← {group.name}</Link>
       <h1>Record payment</h1>
-      <p className="muted">Pay each other however you like, then note it here. No money moves through SplitPense.</p>
+      <p className="muted">Pay each other however you like, then note it here. No money moves through SplitXpense.</p>
       <div className="card">
         <ActionForm action={recordPayment} submit="Save payment" buttonClass="btn block" withId values={{ group: id }}>
           <div className="row2">

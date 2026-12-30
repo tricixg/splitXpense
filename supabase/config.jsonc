@@ -1,6 +1,6 @@
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
-  "project_id": "splitpense",
+  "project_id": "splitxpense",
   "db": { "major_version": 17 },
   "auth": {
     "enabled": true,
@@ -16,15 +16,15 @@
       "max_frequency": "1s",
       "template": {
         "magic_link": {
-          "subject": "Your SplitPense sign-in link",
+          "subject": "Your SplitXpense sign-in link",
           "content_path": "./supabase/templates/magic_link.html"
         },
         "confirmation": {
-          "subject": "Confirm your SplitPense account",
+          "subject": "Confirm your SplitXpense account",
           "content_path": "./supabase/templates/confirmation.html"
         },
         "recovery": {
-          "subject": "Reset your SplitPense password",
+          "subject": "Reset your SplitXpense password",
           "content_path": "./supabase/templates/recovery.html"
         }
       }

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "SplitPense", template: "%s · SplitPense" },
+  title: { default: "SplitXpense", template: "%s · SplitXpense" },
   description: "Share expenses with friends and see who owes whom.",
 };
 
